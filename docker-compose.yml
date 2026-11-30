@@ -1,3 +1,15 @@
+x-app: &app
+  build: .
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    DATABASE_URL: postgresql://desk:desk@db:5432/desk
+  depends_on:
+    db:
+      condition: service_healthy
+  restart: unless-stopped
+
 services:
   db:
     image: postgres:16-alpine
@@ -6,7 +18,7 @@ services:
       POSTGRES_PASSWORD: desk
       POSTGRES_DB: desk
     ports:
-      - "5433:5432"
+      - "5433:5432"     # exposed for local CLI/tests (DATABASE_URL in .env points here)
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -15,7 +27,22 @@ services:
       timeout: 3s
       retries: 20
 
-  # app and worker services are added in M3/M5.
+  app:
+    <<: *app
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "app.worker"]
+    environment:
+      DATABASE_URL: postgresql://desk:desk@db:5432/desk
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
 
 volumes:
   pgdata:

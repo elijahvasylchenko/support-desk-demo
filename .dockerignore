@@ -1,0 +1,10 @@
+.env
+.venv
+.git
+.vscode
+.claude
+__pycache__
+*.pyc
+.pytest_cache
+reports/*.json
+reports/*.md

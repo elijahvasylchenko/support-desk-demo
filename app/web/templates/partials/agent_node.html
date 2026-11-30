@@ -1,0 +1,31 @@
+<details class="node" {{ 'open' if r.agent == 'supervisor' }}>
+  <summary>
+    <span class="agent-name a-{{ r.agent }}">{{ r.agent }}</span>
+    <span class="muted small">{{ r.model }}</span>
+    <span class="spacer"></span>
+    <span class="mono small">{{ r.cost_usd | money }}</span>
+    <span class="mono small muted">{{ (r.input_tokens + r.output_tokens + r.cache_read_tokens + r.cache_creation_tokens) | num }} tok</span>
+    <span class="mono small muted">{{ r.duration_ms | dur }}</span>
+    {% if r.result and r.result != 'success' %}<span class="dec dec-blocked">{{ r.result }}</span>{% endif %}
+  </summary>
+  {% if calls %}
+  <table class="table compact calls">
+    {% for c in calls %}
+    <tr>
+      <td class="mono">{{ c.tool }}</td>
+      <td><span class="dec dec-{{ c.decision }}">{{ c.decision }}</span></td>
+      <td class="mono small">
+        <details><summary>{{ c.input | short(100) }}</summary>
+          <pre>{{ c.input | pretty }}</pre>
+          {% if c.output %}<div class="muted small">result</div><pre>{{ c.output | pretty }}</pre>{% endif %}
+        </details>
+        {% if c.reason %}<div class="reason">{{ c.reason }}</div>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  {% if r.output and r.agent != 'supervisor' %}
+  <details class="output"><summary class="muted small">agent answer</summary><pre class="wrap">{{ r.output }}</pre></details>
+  {% endif %}
+</details>

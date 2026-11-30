@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Inbox{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Inbox</h1>
+    <p class="muted">Customer tickets. Queue them and the worker runs the agents on each one.</p>
+  </div>
+  <form method="post" action="/tickets/queue" class="row">
+    <input type="hidden" name="next_n" value="10">
+    <button class="btn primary" {% if not counts['new'] %}disabled{% endif %}>Queue next 10 new tickets</button>
+  </form>
+</div>
+
+<div class="status-strip">
+  {% for s in statuses %}
+  <a href="/?status={{ s }}" class="chip {{ 'active' if status == s }}">
+    <span class="pill st-{{ s }}">{{ s.replace('_', ' ') }}</span> <b>{{ counts[s] }}</b>
+  </a>
+  {% endfor %}
+  {% if status or category or q %}<a href="/" class="chip">clear filters ✕</a>{% endif %}
+</div>
+
+<form class="filters" hx-get="/" hx-target="#inbox-body" hx-trigger="change, keyup changed delay:300ms from:input[name=q]" hx-push-url="true">
+  <select name="status">
+    <option value="">All statuses</option>
+    {% for s in statuses %}<option value="{{ s }}" {{ 'selected' if s == status }}>{{ s.replace('_', ' ') }}</option>{% endfor %}
+  </select>
+  <select name="category">
+    <option value="">All categories</option>
+    {% for c in categories %}<option value="{{ c }}" {{ 'selected' if c == category }}>{{ c.replace('_', ' ') }}</option>{% endfor %}
+  </select>
+  <input type="search" name="q" value="{{ q }}" placeholder="Search subject, email, ticket or order id">
+</form>
+
+<form method="post" action="/tickets/queue">
+<table class="table">
+  <thead>
+    <tr>
+      <th class="check"></th><th>Ticket</th><th>Subject</th><th>Customer</th><th>Category</th>
+      <th>Urgency</th><th>Status</th><th class="num">Cost</th><th class="num">Time</th><th>Updated</th>
+    </tr>
+  </thead>
+  <tbody id="inbox-body" hx-get="/" hx-include=".filters" hx-target="#inbox-body"
+         hx-trigger="every 4s [!document.querySelector('#inbox-body input:checked')]">
+    {% include "partials/inbox_rows.html" %}
+  </tbody>
+</table>
+<div class="table-foot"><button class="btn">Queue selected</button></div>
+</form>
+{% endblock %}

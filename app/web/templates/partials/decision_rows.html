@@ -1,0 +1,11 @@
+{% for x in rows %}
+<tr>
+  <td class="nowrap muted">{{ x.created_at.strftime('%m-%d %H:%M:%S') }}</td>
+  <td class="mono">{% if x.external_id %}<a href="/tickets/{{ x.external_id }}">{{ x.external_id }}</a>{% else %}<span class="muted">–</span>{% endif %}</td>
+  <td>{{ x.actor }}</td>
+  <td><span class="kind k-{{ x.kind }}">{{ x.kind }}</span></td>
+  <td class="mono small"><details><summary>{{ x.detail | short(130) }}</summary><pre>{{ x.detail | pretty }}</pre></details></td>
+</tr>
+{% else %}
+<tr><td colspan="5" class="empty">No decisions match.</td></tr>
+{% endfor %}

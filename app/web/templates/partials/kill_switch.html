@@ -1,0 +1,7 @@
+<button class="kill {{ 'on' if kill_on else 'off' }}"
+        hx-post="/kill-switch" hx-target="#kill-switch"
+        hx-confirm="{{ 'Turn the kill switch OFF and let agents run again?' if kill_on else 'Stop ALL agents now?' }}"
+        hx-on::after-request="window.location.reload()"
+        title="Stops every agent run and blocks all tool calls">
+  <span class="dot"></span>{{ 'Kill switch ON' if kill_on else 'Agents running' }}
+</button>

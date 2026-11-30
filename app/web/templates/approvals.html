@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Approvals{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Approvals</h1>
+    <p class="muted">Risky actions proposed by the agents. Nothing here happens until a human approves it. Store rules are checked again at execution time.</p>
+  </div>
+  <div class="seg">
+    <a href="/approvals" class="{{ 'active' if show == 'pending' }}">Pending</a>
+    <a href="/approvals?show=decided" class="{{ 'active' if show != 'pending' }}">Recently decided</a>
+  </div>
+</div>
+<div class="approval-list">
+  {% for a in items %}{% include "partials/approval_card.html" %}
+  {% else %}<div class="card empty">{{ 'No pending approvals. All clear.' if show == 'pending' else 'Nothing decided yet.' }}</div>{% endfor %}
+</div>
+{% endblock %}

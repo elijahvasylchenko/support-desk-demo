@@ -111,6 +111,7 @@ async def run_ticket(ticket_id: int, dump: Path | None = None, redteam: bool = F
     sup_model = specs["supervisor"].model
     state = RunState(ticket=ticket, specs=specs)
     await asyncio.to_thread(_set_ticket, ticket_id, status="processing", started=True)
+    await asyncio.to_thread(store.supersede_pending, ticket_id)  # a re-run replaces earlier proposals
     state.supervisor_run_id = await asyncio.to_thread(_insert_run, ticket_id, "supervisor", sup_model)
 
     # run_key -> (model, tally); run_key is 'supervisor' or the Agent tool_use_id of a subagent call
@@ -190,7 +191,7 @@ async def run_ticket(ticket_id: int, dump: Path | None = None, redteam: bool = F
     # ---- final ticket status
     summary = (final_text or (result.result if result else "") or "").strip()
     if state.stop_reason == "kill_switch":
-        status = "new"  # interrupted: back to the queue when the kill switch is turned off
+        status = "queued"  # interrupted: the worker re-runs it once the kill switch is off
         summary = ("Interrupted by the kill switch. " + summary).strip()
         await asyncio.to_thread(store.log_decision, ticket_id, "system", "kill_switch",
                                 {"interrupted": True, "queued": state.queued})

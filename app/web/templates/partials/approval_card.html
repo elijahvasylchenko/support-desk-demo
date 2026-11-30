@@ -1,0 +1,48 @@
+<div class="approval st-{{ a.status }}" id="approval-{{ a.id }}">
+  <div class="approval-head">
+    <span class="tool tool-{{ a.tool }}">{{ a.tool.replace('_', ' ') }}</span>
+    <span class="mono muted">#{{ a.id }}</span>
+    {% if a.external_id is defined and a.external_id %}
+      <a class="mono" href="/tickets/{{ a.external_id }}">{{ a.external_id }}</a>
+      <span class="muted">{{ a.customer_name }}</span>
+      {% if a.category %}<span class="tag">{{ a.category.replace('_', ' ') }}</span>{% endif %}
+      {% if a.urgency %}<span class="urg urg-{{ a.urgency }}">{{ a.urgency }}</span>{% endif %}
+    {% endif %}
+    <span class="spacer"></span>
+    <span class="pill ap-{{ a.status }}">{{ a.status }}</span>
+  </div>
+
+  {% if error is defined and error %}<div class="error">{{ error }}</div>{% endif %}
+
+  {% if a.rationale %}<div class="why"><b>Why the agent proposes this:</b> {{ a.rationale }}</div>{% endif %}
+
+  {% if a.status == 'pending' %}
+  <form class="approval-form" hx-target="#approval-{{ a.id }}" hx-swap="outerHTML">
+    {% if a.tool == 'send_reply' %}
+      <label class="small muted">Reply to {{ a.customer_email if a.customer_email is defined else 'customer' }} (you can edit before approving)</label>
+      <textarea name="body" rows="9">{{ a.args.body }}</textarea>
+    {% else %}
+      <dl class="args">
+        {% for k, v in a.args.items() %}<dt>{{ k.replace('_', ' ') }}</dt><dd class="mono">{{ ('$%.2f' % v) if k == 'amount' else v }}</dd>{% endfor %}
+      </dl>
+    {% endif %}
+    <div class="actions">
+      <span class="muted small">rule: {{ a.rule_matched }}</span>
+      <span class="spacer"></span>
+      <input name="note" placeholder="Reason (optional, for reject)" class="note">
+      <button class="btn danger" hx-post="/approvals/{{ a.id }}/reject">Reject</button>
+      <button class="btn primary" hx-post="/approvals/{{ a.id }}/approve">Approve{{ ' & send' if a.tool == 'send_reply' else '' }}</button>
+    </div>
+  </form>
+  {% else %}
+    {% if a.tool == 'send_reply' %}
+      <div class="message reply small">{{ (a.final_args or a.args).body }}</div>
+    {% else %}
+      <dl class="args">{% for k, v in (a.final_args or a.args).items() %}<dt>{{ k.replace('_', ' ') }}</dt><dd class="mono">{{ v }}</dd>{% endfor %}</dl>
+    {% endif %}
+    <div class="muted small">
+      {{ a.status }} by {{ a.decided_by or '–' }} {{ a.decided_at | ago }}{% if a.edited %} · <b>edited by human</b>{% endif %}
+      {% if a.result %} · {{ a.result | short(140) }}{% endif %}
+    </div>
+  {% endif %}
+</div>

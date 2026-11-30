@@ -1,0 +1,17 @@
+{% for t in tickets %}
+<tr class="{{ 'row-live' if t.status in ('queued', 'processing') }}">
+  <td class="check">{% if t.status not in ('queued', 'processing') %}<input type="checkbox" name="ids" value="{{ t.external_id }}">{% endif %}</td>
+  <td class="mono"><a href="/tickets/{{ t.external_id }}">{{ t.external_id }}</a></td>
+  <td class="subject"><a href="/tickets/{{ t.external_id }}">{{ t.subject }}</a>
+    {% if t.pending %}<span class="badge soft" title="pending approvals">{{ t.pending }} to approve</span>{% endif %}</td>
+  <td class="muted">{{ t.customer_name }}</td>
+  <td>{% if t.category %}<span class="tag">{{ t.category.replace('_', ' ') }}</span>{% else %}<span class="muted">–</span>{% endif %}</td>
+  <td>{% if t.urgency %}<span class="urg urg-{{ t.urgency }}">{{ t.urgency }}</span>{% else %}<span class="muted">–</span>{% endif %}</td>
+  <td><span class="pill st-{{ t.status }}">{{ t.status.replace('_', ' ') }}</span></td>
+  <td class="num mono">{{ t.cost_usd | money(3) if t.cost_usd else '–' }}</td>
+  <td class="num mono">{{ t.duration_ms | dur }}</td>
+  <td class="muted nowrap">{{ (t.finished_at or t.queued_at or t.created_at) | ago }}</td>
+</tr>
+{% else %}
+<tr><td colspan="10" class="empty">No tickets match these filters.</td></tr>
+{% endfor %}

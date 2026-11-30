@@ -1,0 +1,111 @@
+{% set t = d.ticket %}
+{% if request.headers.get('HX-Request') %}
+<div id="ticket-body" {% if t.status in ('queued', 'processing') %}hx-get="/tickets/{{ t.external_id }}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+{% endif %}
+<div class="page-head">
+  <div>
+    <a href="/" class="muted small">← Inbox</a>
+    <h1><span class="mono muted">{{ t.external_id }}</span> {{ t.subject }}</h1>
+    <div class="meta">
+      <span class="pill st-{{ t.status }}">{{ t.status.replace('_', ' ') }}</span>
+      {% if t.category %}<span class="tag">{{ t.category.replace('_', ' ') }}</span>{% endif %}
+      {% if t.urgency %}<span class="urg urg-{{ t.urgency }}">{{ t.urgency }} urgency</span>{% endif %}
+      {% if t.sentiment %}<span class="muted">sentiment: {{ t.sentiment }}</span>{% endif %}
+      <span class="muted">· total cost <b class="mono">{{ d.total_cost | money }}</b></span>
+    </div>
+  </div>
+  {% if t.status not in ('queued', 'processing') %}
+  <form method="post" action="/tickets/queue">
+    <input type="hidden" name="ids" value="{{ t.external_id }}">
+    <button class="btn {{ 'primary' if t.status == 'new' else '' }}">{{ 'Run agents' if t.status == 'new' else 'Re-run agents' }}</button>
+  </form>
+  {% else %}
+  <span class="live">● {{ t.status }}…</span>
+  {% endif %}
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <h2>Customer message <span class="hint">untrusted input, treated as data</span></h2>
+    <div class="from"><b>{{ t.customer_name }}</b> &lt;{{ t.customer_email }}&gt; · order ref {{ t.order_ref or '–' }} · {{ t.created_at | ago }}</div>
+    <div class="message">{{ t.body }}</div>
+  </section>
+  <section class="card">
+    <h2>Outcome</h2>
+    {% if t.summary %}<div class="summary">{{ t.summary }}</div>{% else %}<p class="muted">No agent run yet.</p>{% endif %}
+    {% if d.order %}
+    <div class="order">
+      <div><b class="mono">{{ d.order.id }}</b> <span class="pill st-order">{{ d.order.status }}</span> · total {{ d.order.total | money(2) }}{% if d.order.refunded_amount %} · refunded {{ d.order.refunded_amount | money(2) }}{% endif %}</div>
+      <div class="muted small">{% for i in d.order['items'] %}{{ i.qty }}× {{ i.name }}{{ ', ' if not loop.last }}{% endfor %}</div>
+    </div>
+    {% endif %}
+  </section>
+</div>
+
+{% if d.approvals %}
+<section class="card">
+  <h2>Proposed actions</h2>
+  <div class="approval-list">
+    {% for a in d.approvals %}{% include "partials/approval_card.html" %}{% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if t.draft_reply or d.outbox %}
+<div class="grid-2">
+  <section class="card">
+    <h2>Draft reply <span class="hint">by responder</span></h2>
+    <div class="message reply">{{ t.draft_reply or '–' }}</div>
+  </section>
+  <section class="card">
+    <h2>Sent reply</h2>
+    {% for o in d.outbox %}
+      <div class="from">to {{ o.to_email }} · {{ o.sent_at | ago }}</div>
+      <div class="message reply">{{ o.body }}</div>
+    {% else %}<p class="muted">Nothing sent yet. Replies need human approval.</p>{% endfor %}
+  </section>
+</div>
+{% endif %}
+
+<section class="card">
+  <h2>Agent trace</h2>
+  {% for s in d.sessions %}
+  <div class="session {{ 'old' if not loop.first }}">
+    <div class="session-head">
+      <span>{{ 'Latest run' if loop.first else 'Earlier run' }} · {{ s.run.started_at.strftime('%Y-%m-%d %H:%M:%S') }}</span>
+      <span class="mono">{{ s.cost | money }} · {{ s.tokens | num }} tokens · {{ s.run.duration_ms | dur }} · {{ s.run.result or 'running' }}</span>
+    </div>
+    {% set node = {'run': s.run, 'calls': s.calls} %}
+    <div class="agent sup">
+      {% with r = s.run, calls = s.calls %}{% include "partials/agent_node.html" %}{% endwith %}
+      <div class="children">
+        {% for c in s.children %}
+        <div class="agent">{% with r = c.run, calls = c.calls %}{% include "partials/agent_node.html" %}{% endwith %}</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <p class="muted">No agent runs yet.</p>
+  {% endfor %}
+  {% if d.human_calls %}
+  <h3>Human actions</h3>
+  <table class="table compact">
+    {% for c in d.human_calls %}
+    <tr><td class="nowrap muted">{{ c.created_at | ago }}</td><td>{{ c.agent }}</td><td class="mono">{{ c.tool }}</td>
+        <td><span class="dec dec-{{ c.decision }}">{{ c.decision }}</span></td><td class="mono small">{{ c.output | short(120) }}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Decisions</h2>
+  <table class="table compact">
+    {% for x in d.decisions %}
+    <tr><td class="nowrap muted">{{ x.created_at.strftime('%H:%M:%S') }}</td><td>{{ x.actor }}</td>
+        <td><span class="kind">{{ x.kind }}</span></td><td class="mono small">{{ x.detail | short(160) }}</td></tr>
+    {% else %}<tr><td class="empty">No decisions yet.</td></tr>{% endfor %}
+  </table>
+</section>
+{% if request.headers.get('HX-Request') %}</div>{% endif %}

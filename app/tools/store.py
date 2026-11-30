@@ -271,6 +271,60 @@ def recompute_status(ticket_id: int) -> str:
     return status
 
 
+def supersede_pending(ticket_id: int) -> int:
+    """Cancel pending approvals left by an earlier run of this ticket. Returns how many."""
+    with conn() as c:
+        n = c.execute(
+            """UPDATE approvals SET status = 'superseded', decided_by = 'system', decided_at = now()
+               WHERE ticket_id = %s AND status = 'pending'""",
+            (ticket_id,),
+        ).rowcount
+    if n:
+        log_decision(ticket_id, "system", "superseded", {"approvals": n, "reason": "ticket re-run"})
+    return n
+
+
+def queue_tickets(ticket_ids: list[int], actor: str = "human") -> int:
+    """Put tickets in the worker queue. Only tickets that are not already queued/processing move."""
+    if not ticket_ids:
+        return 0
+    with conn() as c:
+        rows = c.execute(
+            """UPDATE tickets SET status = 'queued', queued_at = now()
+               WHERE id = ANY(%s) AND status NOT IN ('queued', 'processing') RETURNING id""",
+            (ticket_ids,),
+        ).fetchall()
+    for r in rows:
+        log_decision(r["id"], actor, "queued", {})
+    return len(rows)
+
+
+def claim_next_ticket() -> int | None:
+    """Atomically take the oldest queued ticket (safe with several workers)."""
+    with conn() as c:
+        row = c.execute(
+            """UPDATE tickets SET status = 'processing', started_at = now()
+               WHERE id = (SELECT id FROM tickets WHERE status = 'queued'
+                           ORDER BY queued_at NULLS FIRST, id FOR UPDATE SKIP LOCKED LIMIT 1)
+               RETURNING id"""
+        ).fetchone()
+    return row["id"] if row else None
+
+
+def requeue_stale(minutes: int) -> list[int]:
+    """Tickets stuck in 'processing' (worker died mid-run) go back to the queue."""
+    with conn() as c:
+        rows = c.execute(
+            """UPDATE tickets SET status = 'queued', queued_at = now()
+               WHERE status = 'processing' AND started_at < now() - make_interval(mins => %s)
+               RETURNING id""",
+            (minutes,),
+        ).fetchall()
+    for r in rows:
+        log_decision(r["id"], "system", "requeued", {"reason": f"stuck in processing > {minutes} min"})
+    return [r["id"] for r in rows]
+
+
 def reset_ticket(ticket_id: int) -> None:
     """Forget all agent work on a ticket (for re-runs and evals). Does not undo executed store actions."""
     with conn() as c:

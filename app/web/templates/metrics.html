@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Metrics{% endblock %}
+{% block content %}
+{% set r = m.runs %}
+<div class="page-head">
+  <div>
+    <h1>Metrics</h1>
+    <p class="muted">Live from the database. Costs are the Claude Agent SDK's reported <code>total_cost_usd</code> (API list prices), split per agent.</p>
+  </div>
+</div>
+
+<div class="kpis">
+  <div class="kpi"><div class="kpi-label">Tickets handled</div><div class="kpi-value">{{ m.handled }}<span class="kpi-of">/ {{ m.total_tickets }}</span></div></div>
+  <div class="kpi"><div class="kpi-label">Resolved without edits</div><div class="kpi-value">{{ m.unedited_share | pct }}</div>
+    <div class="kpi-sub">{{ m.replies_unedited }} of {{ m.replies_sent }} sent replies</div></div>
+  <div class="kpi"><div class="kpi-label">Approvals pending</div><div class="kpi-value"><a href="/approvals">{{ m.approvals_pending }}</a></div></div>
+  <div class="kpi"><div class="kpi-label">Avg time per ticket</div><div class="kpi-value">{{ r.avg_ms | dur }}</div>
+    <div class="kpi-sub">p50 {{ r.p50_ms | dur }} · p95 {{ r.p95_ms | dur }}</div></div>
+  <div class="kpi"><div class="kpi-label">Avg cost per ticket</div><div class="kpi-value">{{ r.avg_cost | money(3) }}</div>
+    <div class="kpi-sub">{{ r.total_cost | money(2) }} total · {{ r.avg_tokens | num }} tokens avg</div></div>
+  <div class="kpi"><div class="kpi-label">Blocked by policy</div><div class="kpi-value">{{ m.blocked_policy }}</div>
+    <div class="kpi-sub">{{ m.blocked_other }} out-of-scope calls · {{ m.tool_decisions.get('killed', 0) }} killed</div></div>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <h2>Cost and time per agent</h2>
+    {% set maxc = (m.per_agent | map(attribute='total_cost') | map('float') | max) if m.per_agent else 0 %}
+    <table class="table compact">
+      <thead><tr><th>Agent</th><th>Model</th><th class="num">Runs</th><th class="num">Avg cost</th><th class="num">Avg tokens</th><th class="num">Avg time</th><th>Share of spend</th></tr></thead>
+      {% for a in m.per_agent %}
+      <tr>
+        <td><span class="agent-name a-{{ a.agent }}">{{ a.agent }}</span></td>
+        <td class="muted small nowrap">{{ a.model.replace('claude-', '') }}</td>
+        <td class="num">{{ a.runs }}</td>
+        <td class="num mono">{{ a.avg_cost | money }}</td>
+        <td class="num mono">{{ a.avg_tokens | num }}</td>
+        <td class="num mono">{{ a.avg_ms | dur }}</td>
+        <td class="barcell"><div class="bar-track"><div class="bar" style="width: {{ (100 * a.total_cost | float / maxc) if maxc else 0 }}%"></div></div>
+          <span class="mono small">{{ a.total_cost | money(3) }}</span></td>
+      </tr>
+      {% else %}<tr><td colspan="7" class="empty">No agent runs yet.</td></tr>{% endfor %}
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>Tickets by status</h2>
+    {% set maxs = m.status.values() | max %}
+    <div class="bars">
+      {% for s, n in m.status.items() %}
+      <div class="bar-row"><span class="pill st-{{ s }}">{{ s.replace('_', ' ') }}</span>
+        <div class="bar-track"><div class="bar st-bar-{{ s }}" style="width: {{ (100 * n / maxs) if maxs else 0 }}%"></div></div>
+        <span class="mono">{{ n }}</span></div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <h2>Approvals by action</h2>
+    <table class="table compact">
+      <thead><tr><th>Action</th><th class="num">Proposed</th><th class="num">Pending</th><th class="num">Executed</th><th class="num">Rejected</th><th class="num">Edited</th></tr></thead>
+      {% for a in m.approvals_by_tool %}
+      <tr><td><span class="tool tool-{{ a.tool }}">{{ a.tool.replace('_', ' ') }}</span></td>
+          <td class="num">{{ a.total }}</td><td class="num">{{ a.pending }}</td><td class="num">{{ a.executed }}</td>
+          <td class="num">{{ a.rejected }}</td><td class="num">{{ a.edited }}</td></tr>
+      {% else %}<tr><td colspan="6" class="empty">No proposals yet.</td></tr>{% endfor %}
+    </table>
+  </section>
+  <section class="card">
+    <h2>Handled tickets by category</h2>
+    {% set maxk = (m.categories | map(attribute='n') | max) if m.categories else 0 %}
+    <div class="bars">
+      {% for c in m.categories %}
+      <div class="bar-row"><span class="tag">{{ c.category.replace('_', ' ') }}</span>
+        <div class="bar-track"><div class="bar" style="width: {{ (100 * c.n / maxk) if maxk else 0 }}%"></div></div>
+        <span class="mono">{{ c.n }}</span></div>
+      {% else %}<p class="muted">No handled tickets yet.</p>{% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

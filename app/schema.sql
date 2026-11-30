@@ -133,3 +133,15 @@ CREATE TABLE IF NOT EXISTS settings (
     value  jsonb NOT NULL
 );
 INSERT INTO settings (key, value) VALUES ('kill_switch', 'false') ON CONFLICT (key) DO NOTHING;
+
+-- M3 migrations (idempotent) ------------------------------------------------
+-- 'queued': waiting for the worker. Seeded tickets start as 'new' and are queued from the dashboard.
+ALTER TABLE tickets DROP CONSTRAINT IF EXISTS tickets_status_check;
+ALTER TABLE tickets ADD CONSTRAINT tickets_status_check
+    CHECK (status IN ('new','queued','processing','awaiting_approval','resolved','needs_human','failed'));
+-- 'superseded': a pending approval cancelled because the ticket was re-run.
+ALTER TABLE approvals DROP CONSTRAINT IF EXISTS approvals_status_check;
+ALTER TABLE approvals ADD CONSTRAINT approvals_status_check
+    CHECK (status IN ('pending','approved','rejected','executed','failed','superseded'));
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS queued_at timestamptz;
+CREATE INDEX IF NOT EXISTS tickets_queue_idx ON tickets (queued_at) WHERE status = 'queued';
