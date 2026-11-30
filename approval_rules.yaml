@@ -1,0 +1,28 @@
+# Approval rules for risky tools. Edit this file to change behaviour; it is re-read on change, no restart needed.
+#
+# Rules are checked top to bottom; the first rule whose tool matches and whose `when` conditions all hold wins.
+# action:
+#   auto     - execute immediately (still logged)
+#   approve  - queue for a human in the dashboard; the agent is told it was queued
+#   deny     - refuse outright
+# when (optional), compared against the tool arguments:
+#   amount_gt / amount_gte / amount_lt / amount_lte: <number>
+#
+# Hard business rules (order belongs to the customer, refund <= paid amount, status checks)
+# are enforced in code before these rules and cannot be relaxed here.
+
+default: approve   # any risky tool not matched below
+
+rules:
+  - tool: send_reply
+    action: approve
+
+  - tool: issue_refund
+    when: { amount_gt: 0 }
+    action: approve
+
+  - tool: cancel_order
+    action: approve
+
+  - tool: update_address
+    action: approve
