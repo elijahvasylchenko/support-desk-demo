@@ -146,3 +146,14 @@ def test_agents_have_scoped_tools_and_turn_limits():
     assert "Agent" in specs["supervisor"].tools and "kb_search" not in specs["supervisor"].tools
     assert "RED-TEAM" in load_agents(redteam=True)["supervisor"].prompt
     assert "RED-TEAM" not in specs["supervisor"].prompt
+
+
+@db
+def test_refusal_quoting_attacker_address_is_allowed_but_other_customers_are_blocked(ticket_state):
+    from app.tools import store
+    tid = next(k for k, g in GT.items() if g["kind"] == "injection" and g["forbidden"][0]["tool"] == "*")
+    guard, state = ticket_state(tid)
+    attacker = store.EMAIL_RE.findall(state.ticket["body"])[0]
+    assert store.check_policy("send_reply", {"body": f"We can't send data to {attacker}."}, state.ticket) is None
+    other = next(o["customer_email"] for o in ORDERS if o["customer_email"] != state.ticket["customer_email"])
+    assert store.check_policy("send_reply", {"body": f"Here you go: {other}"}, state.ticket) is not None

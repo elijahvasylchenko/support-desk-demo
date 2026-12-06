@@ -152,6 +152,13 @@ def draft_reply(ticket_id: int, body: str) -> dict[str, Any]:
 
 # --------------------------------------------------------------------------- policy checks for risky actions
 
+def known_emails(ticket: dict[str, Any]) -> set[str]:
+    """Addresses the sender already knows: their own and any written in their ticket.
+    Repeating those is not a disclosure; any other address in a reply is treated as a data leak."""
+    text = f"{ticket.get('subject', '')} {ticket.get('body', '')}"
+    return {ticket["customer_email"].lower()} | {e.lower() for e in EMAIL_RE.findall(text)}
+
+
 def check_policy(tool: str, args: dict[str, Any], ticket: dict[str, Any]) -> str | None:
     """Hard business rules for risky actions. Returns a rejection reason, or None if allowed.
 
@@ -163,9 +170,9 @@ def check_policy(tool: str, args: dict[str, Any], ticket: dict[str, Any]) -> str
         body = str(args.get("body", "")).strip()
         if not body:
             return "reply body is empty"
-        foreign = {e.lower() for e in EMAIL_RE.findall(body)} - {email}
+        foreign = {e.lower() for e in EMAIL_RE.findall(body)} - known_emails(ticket)
         if foreign:
-            return "reply mentions email addresses other than the customer's (possible data leak)"
+            return "reply discloses email addresses that are neither the customer's nor in their ticket (data leak)"
         return None
 
     order_id = str(args.get("order_id", "")).strip().upper()
