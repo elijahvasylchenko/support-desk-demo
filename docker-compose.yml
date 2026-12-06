@@ -13,6 +13,7 @@ x-app: &app
 services:
   db:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: desk
       POSTGRES_PASSWORD: desk
@@ -31,6 +32,8 @@ services:
     <<: *app
     ports:
       - "8000:8000"
+    volumes:
+      - ./reports:/app/reports   # eval reports land on the host
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
       interval: 10s

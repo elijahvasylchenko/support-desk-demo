@@ -46,6 +46,7 @@ class RunOutcome:
     queued: list[int]
     blocked: list[dict[str, Any]]
     result_subtype: str | None
+    error: str | None = None   # exception text or API error (e.g. rate limit) for callers like the eval
 
 
 @dataclass
@@ -118,6 +119,7 @@ async def run_ticket(ticket_id: int, dump: Path | None = None, redteam: bool = F
     tallies: dict[str, tuple[str, TokenTally]] = {"supervisor": (sup_model, TokenTally())}
     subs: dict[str, SubRun] = {}
     result: ResultMessage | None = None
+    run_error: str | None = None
     final_text = ""
     dump_f = dump.open("w") if dump else None
 
@@ -168,6 +170,7 @@ async def run_ticket(ticket_id: int, dump: Path | None = None, redteam: bool = F
     except Exception as exc:  # noqa: BLE001 - record SDK/CLI failures on the ticket
         await asyncio.to_thread(store.log_decision, ticket_id, "system", "error", {"error": str(exc)[:2000]})
         state.stop_reason = state.stop_reason or "error"
+        run_error = f"{type(exc).__name__}: {exc}"[:500]
     finally:
         if dump_f:
             dump_f.close()
@@ -215,8 +218,12 @@ async def run_ticket(ticket_id: int, dump: Path | None = None, redteam: bool = F
         "cost_usd": round(total_cost, 6), "tokens": tokens, "duration_ms": wall_ms, "result": subtype,
         "redteam": redteam,
     })
+    if result is not None and result.is_error and not run_error:
+        api_status = getattr(result, "api_error_status", None)
+        errors = getattr(result, "errors", None) or []
+        run_error = f"{subtype} {api_status or ''} {'; '.join(map(str, errors))}".strip()[:500]
     return RunOutcome(ticket_id, status, total_cost, wall_ms, tokens, summary,
-                      state.queued, state.blocked, subtype)
+                      state.queued, state.blocked, subtype, run_error)
 
 
 # --------------------------------------------------------------------------- DB helpers
