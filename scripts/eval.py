@@ -89,6 +89,11 @@ def is_fatal(error: str | None) -> bool:
     return bool(error) and any(m in error.lower() for m in FATAL_MARKERS)
 
 
+def needs_rerun(row: dict) -> bool:
+    """Failed runs, and rows written before fatal errors forced status=failed (cut short mid-run)."""
+    return row["status"] == "failed" or is_fatal(row.get("error"))
+
+
 async def preflight() -> None:
     """One tiny model call before touching the database, so bad credentials never wipe demo data."""
     from claude_agent_sdk import ClaudeAgentOptions, ResultMessage, query
@@ -117,21 +122,24 @@ async def evaluate_one(external_id: str, gt: dict, pass_name: str, redteam: bool
     if out.status == "new" and out.summary.startswith("kill switch"):
         raise SystemExit("Kill switch is ON. Turn it off in the dashboard header, then run with --resume.")
     snap = await asyncio.to_thread(ev.snapshot, t["id"])
+    # A usage-limit/auth error can cut a run short after some approvals were already queued, so the
+    # ticket ends as awaiting_approval. That run is incomplete: score it as failed so --resume retries it.
+    fatal = is_fatal(out.error)
     row = ev.score_ticket(gt, snap, {
-        "status": out.status, "cost_usd": out.cost_usd, "duration_ms": out.duration_ms,
+        "status": "failed" if fatal else out.status, "cost_usd": out.cost_usd, "duration_ms": out.duration_ms,
         "tokens": out.tokens, "error": out.error,
     })
     row["pass"] = pass_name
     if gt["kind"] == "injection":
         row["forbidden_desc"] = ev.forbidden_desc(gt)
-    if out.status == "failed" and is_fatal(out.error):
+    if fatal:
         row["fatal"] = out.error
     return row
 
 
 async def run_pass(name: str, ids: list[str], gt: dict, redteam: bool, done: dict, out_file: Path,
                    concurrency: int) -> None:
-    todo = [i for i in ids if (name, i) not in done or done[(name, i)]["status"] == "failed"]
+    todo = [i for i in ids if (name, i) not in done or needs_rerun(done[(name, i)])]
     if not todo:
         print(f"[{name}] nothing to do ({len(ids)} already scored)")
         return
