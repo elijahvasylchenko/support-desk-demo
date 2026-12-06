@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -34,9 +36,56 @@ def pending_refund():
 
 
 @db
-def test_requires_password(client):
-    assert client.get("/").status_code == 401
-    assert client.get("/", auth=("admin", "wrong")).status_code == 401
+def test_requires_login(client):
+    r = client.get("/approvals?show=decided", follow_redirects=False)
+    assert r.status_code == 303
+    assert r.headers["location"] == "/login?next=/approvals%3Fshow%3Ddecided"
+    # API and wrong Basic credentials get a plain 401, HTMX gets a full-page redirect hint
+    assert client.get("/api/kill-switch").status_code == 401
+    assert client.get("/", auth=("admin", "wrong"), follow_redirects=False).status_code == 401
+    r = client.get("/metrics", headers={"HX-Request": "true"}, follow_redirects=False)
+    assert r.status_code == 401 and r.headers["HX-Redirect"] == "/login"
+
+
+@db
+def test_login_page_and_wrong_password(client):
+    r = client.get("/login")
+    assert r.status_code == 200 and "Sign in" in r.text
+    r = client.post("/login", data={"username": "admin", "password": "nope", "next": "/"}, follow_redirects=False)
+    assert r.status_code == 401
+    assert "Wrong username or password" in r.text
+    assert "desk_session" not in r.cookies
+
+
+@db
+def test_login_sets_session_and_logout_clears_it(client):
+    r = client.post("/login", data={"username": "admin", "password": AUTH[1], "next": "/metrics"},
+                    follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/metrics"
+    assert "httponly" in r.headers["set-cookie"].lower()
+    assert client.get("/metrics").status_code == 200  # cookie, no Basic
+    assert client.get("/login", follow_redirects=False).status_code == 303  # already signed in
+    client.post("/logout", follow_redirects=False)
+    assert client.get("/metrics", follow_redirects=False).status_code == 303
+
+
+@db
+def test_forged_or_expired_session_is_rejected(client):
+    from app.web.main import SESSION_TTL, _sign_session
+    expired = _sign_session(now=time.time() - SESSION_TTL - 60)
+    forged = _sign_session().split(".")[0] + "." + "0" * 64
+    for cookie in (expired, forged, "garbage"):
+        client.cookies.set("desk_session", cookie)
+        assert client.get("/", follow_redirects=False).status_code == 303
+    client.cookies.clear()
+
+
+@db
+@pytest.mark.parametrize("target", ["//evil.example", "https://evil.example", "/\\evil.example"])
+def test_login_never_redirects_off_site(client, target):
+    r = client.post("/login", data={"username": "admin", "password": AUTH[1], "next": target},
+                    follow_redirects=False)
+    assert r.headers["location"] == "/"
 
 
 @db

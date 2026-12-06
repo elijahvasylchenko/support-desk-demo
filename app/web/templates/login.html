@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Lumen Home</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="login-page">
+  <main class="login-wrap">
+    <form class="login-card" method="post" action="/login">
+      <div class="login-brand">
+        <span class="logo" aria-hidden="true">◐</span>
+        <span>Lumen Home <b>Support Desk</b></span>
+      </div>
+      <h1>Sign in</h1>
+      <p class="muted login-sub">AI agents handle the tickets. A human approves every refund, cancellation, address change and reply.</p>
+
+      {% if error %}<div class="login-error" role="alert">{{ error }}</div>{% endif %}
+
+      <label for="username">Username</label>
+      <input id="username" name="username" type="text" autocomplete="username" value="{{ username }}" required>
+
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
+
+      <input type="hidden" name="next" value="{{ next }}">
+      <button class="btn primary login-submit" type="submit">Sign in</button>
+
+      <p class="login-foot small muted">Demo setup: one admin account, password from <code>ADMIN_PASSWORD</code>.</p>
+    </form>
+  </main>
+</body>
+</html>

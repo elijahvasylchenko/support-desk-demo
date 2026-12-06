@@ -21,6 +21,7 @@
       <a href="/metrics" class="{{ 'active' if nav == 'metrics' }}">Metrics</a>
     </nav>
     <div id="kill-switch">{% include "partials/kill_switch.html" %}</div>
+    <form method="post" action="/logout" class="logout"><button class="btn ghost" type="submit">Log out</button></form>
   </header>
   {% if kill_on %}
   <div class="kill-banner">Kill switch is ON. Every agent tool call is denied, no new runs start, and approved actions do not execute.</div>
