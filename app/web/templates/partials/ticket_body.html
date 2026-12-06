@@ -32,7 +32,7 @@
   </section>
   <section class="card">
     <h2>Outcome</h2>
-    {% if t.summary %}<div class="summary">{{ t.summary }}</div>{% else %}<p class="muted">No agent run yet.</p>{% endif %}
+    {% if t.summary %}<div class="summary">{{ t.summary | summary_md }}</div>{% else %}<p class="muted">No agent run yet.</p>{% endif %}
     {% if d.order %}
     <div class="order">
       <div><b class="mono">{{ d.order.id }}</b> <span class="pill st-order">{{ d.order.status }}</span> · total {{ d.order.total | money(2) }}{% if d.order.refunded_amount %} · refunded {{ d.order.refunded_amount | money(2) }}{% endif %}</div>

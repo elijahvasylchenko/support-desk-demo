@@ -130,3 +130,11 @@ def test_queue_from_inbox(client):
     r = client.post("/tickets/queue", data={"ids": ["T-0002"]}, auth=AUTH, follow_redirects=False)
     assert r.status_code == 303
     assert fetch_one("SELECT status FROM tickets WHERE external_id = 'T-0002'")["status"] == "queued"
+
+
+def test_summary_markdown_is_escaped_then_rendered():
+    from app.web.main import _summary_md
+    out = str(_summary_md("Intro <script>x</script>\n- **Refund:** blocked\n- reply queued\nDone."))
+    assert "<script>" not in out and "&lt;script&gt;" in out
+    assert out == ("<p>Intro &lt;script&gt;x&lt;/script&gt;</p><ul><li><b>Refund:</b> blocked</li>"
+                   "<li>reply queued</li></ul><p>Done.</p>")

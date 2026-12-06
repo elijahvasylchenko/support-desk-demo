@@ -151,7 +151,9 @@ tr.row-live td { background: #f7fbf9; }
 .from { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
 .message { white-space: pre-wrap; background: #fbfaf7; border: 1px dashed var(--line-strong); border-radius: 8px; padding: 12px 14px; }
 .message.reply { border-style: solid; background: #fbfdfc; }
-.summary { white-space: pre-wrap; }
+.summary p { margin: 0 0 8px; }
+.summary ul { margin: 0 0 8px; padding-left: 18px; }
+.summary li { margin: 2px 0; }
 .order { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 
 .session { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }

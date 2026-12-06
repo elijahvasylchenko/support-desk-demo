@@ -13,6 +13,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import secrets
 import time
 from contextlib import asynccontextmanager
@@ -27,6 +28,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from markupsafe import Markup, escape
 
 from app import approvals as approvals_service
 from app.config import settings
@@ -159,7 +161,29 @@ def _num(v: Any) -> str:
     return "–" if v is None else f"{float(v):,.0f}"
 
 
-templates.env.filters.update(money=_money, dur=_dur, ago=_ago, pretty=_pretty, short=_short, pct=_pct, num=_num)
+def _summary_md(text: str | None) -> Markup:
+    """Agent summaries use a little Markdown (**bold**, "- " bullets). Escape first, then render only those."""
+    html, bullets = [], []
+
+    def flush() -> None:
+        if bullets:
+            html.append("<ul>" + "".join(f"<li>{b}</li>" for b in bullets) + "</ul>")
+            bullets.clear()
+
+    for line in (text or "").splitlines():
+        line = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", str(escape(line.strip())))
+        if line.startswith("- "):
+            bullets.append(line[2:])
+            continue
+        flush()
+        if line:
+            html.append(f"<p>{line}</p>")
+    flush()
+    return Markup("".join(html))
+
+
+templates.env.filters.update(money=_money, dur=_dur, ago=_ago, pretty=_pretty, short=_short, pct=_pct, num=_num,
+                             summary_md=_summary_md)
 
 
 def render(request: Request, name: str, **ctx: Any) -> HTMLResponse:
