@@ -5,3 +5,4 @@ __pycache__/
 .pytest_cache/
 reports/runs/
 support-desk-demo-prompt.md
+HANDOFF.md

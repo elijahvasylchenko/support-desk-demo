@@ -36,6 +36,7 @@ REPORTS = ROOT / "reports"
 RUNS = REPORTS / "runs"
 # Errors that make every further ticket fail too: stop the run instead of burning through the set.
 FATAL_MARKERS = ("rate limit", "rate_limit", "429", "usage limit", "overloaded", "too many requests",
+                 "hit your", "5-hour limit", "weekly limit", "resets ",
                  "authenticate", "oauth", "401", "invalid api key", "credit balance")
 
 
