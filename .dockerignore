@@ -8,3 +8,7 @@ __pycache__
 .pytest_cache
 reports/*.json
 reports/*.md
+reports/runs
+docs/screenshots
+HANDOFF.md
+support-desk-demo-prompt.md

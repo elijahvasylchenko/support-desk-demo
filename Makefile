@@ -6,7 +6,7 @@ IN_APP := docker compose exec -T -e GIT_COMMIT=$(shell git rev-parse --short HEA
 RUNNER := $(if $(LOCAL),$(PY),$(IN_APP))
 
 help:
-	@echo "make up        start db + dashboard (http://localhost:8000) + worker"
+	@echo "make up        start db + dashboard (http://localhost:8000, sign in as admin / ADMIN_PASSWORD) + worker"
 	@echo "make down      stop everything"
 	@echo "make logs      follow app and worker logs"
 	@echo "make db        start only PostgreSQL"
