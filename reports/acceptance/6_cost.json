@@ -1,0 +1,83 @@
+{
+  "check": "6_cost",
+  "title": "Cost and usage from the SDK",
+  "command": "uv run python -m scripts.acceptance.a6_cost",
+  "verdict": "PARTIAL",
+  "sub": [
+    {
+      "name": "ticket cost in DB == SDK ResultMessage.total_cost_usd",
+      "verdict": "PASS",
+      "criterion": "SDK total_cost_usd=0.056674; sum(agent_runs.cost_usd)=0.056675; decisions.outcome.cost_usd=0.056674; RunOutcome.cost_usd=0.056674",
+      "evidence": null
+    },
+    {
+      "name": "per-model tokens and cost in DB == SDK ResultMessage.model_usage",
+      "verdict": "PASS",
+      "criterion": "2 model(s) reconciled; tokens match=True; cost match=True",
+      "evidence": {
+        "claude-haiku-5-5": {
+          "agents": [
+            "orders",
+            "policy",
+            "triage"
+          ],
+          "db_tokens": {
+            "input_tokens": 1320,
+            "output_tokens": 1215,
+            "cache_read_tokens": 13443,
+            "cache_creation_tokens": 2252
+          },
+          "sdk_tokens": {
+            "input_tokens": 1319,
+            "output_tokens": 1215,
+            "cache_read_tokens": 13443,
+            "cache_creation_tokens": 2252
+          },
+          "db_cost": 0.001156,
+          "sdk_costUSD": 0.001155
+        },
+        "claude-sonnet-5-5": {
+          "agents": [
+            "responder",
+            "supervisor"
+          ],
+          "db_tokens": {
+            "input_tokens": 22,
+            "output_tokens": 2148,
+            "cache_read_tokens": 79191,
+            "cache_creation_tokens": 7116
+          },
+          "sdk_tokens": {
+            "input_tokens": 22,
+            "output_tokens": 2148,
+            "cache_read_tokens": 79191,
+            "cache_creation_tokens": 7116
+          },
+          "db_cost": 0.055519,
+          "sdk_costUSD": 0.055519
+        }
+      }
+    },
+    {
+      "name": "per-agent split",
+      "verdict": "PARTIAL",
+      "criterion": "each agent's raw token counts come from SDK AssistantMessage.usage (22 messages); agents that share a model ({'claude-haiku-5-5': ['orders', 'policy', 'triage'], 'claude-sonnet-5-5': ['responder', 'supervisor']}) get the model's exact SDK cost split by price-weighted tokens (relative weights, not prices) - per-model and per-ticket totals are exact, the split between agents of one model is derived",
+      "evidence": {
+        "code": [
+          "app/agents/costs.py:19  W_INPUT, W_OUTPUT, W_CACHE_WRITE, W_CACHE_READ = 1.0, 5.0, 1.25, 0.1",
+          "app/agents/costs.py:87  costs[k] += float(mu.get(\"costUSD\") or 0) * out[k][0].weight / weight",
+          "app/agents/runner.py:179  total_cost = float(result.total_cost_usd or 0) if result else 0.0"
+        ]
+      }
+    },
+    {
+      "name": "no USD price table in the code",
+      "verdict": "PASS",
+      "criterion": "grep for price constants -> 0 hit(s); only relative weights ['W_CACHE_READ', 'W_CACHE_WRITE', 'W_INPUT', 'W_OUTPUT']",
+      "evidence": null
+    }
+  ],
+  "notes": [
+    "Metrics page and eval read agent_runs.cost_usd / RunOutcome.cost_usd: 30:        f\"\"\"SELECT t.*, coalesce(c.cost, 0) AS cost_usd, c.duration_ms, | 34:                SELECT sum(cost_usd) AS cost, | 80:        s[\"cost\"] = float(s[\"run\"][\"cost_usd\"]) + sum(float(c[\"run\"][\"cost_usd\"]) for c in s[\"children\"]) | 96:        \"total_cost\": sum(float(r[\"cost_usd\"]) for r in runs), | 170:             SELECT ticket_id, sum(cost_usd) AS cost, | 182:        \"\"\"SELECT agent, min(model) AS model, count(*) AS runs, sum(cost_usd) AS total_cost, | 183:                  avg(cost_usd) AS avg_cost,"
+  ]
+}

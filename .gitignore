@@ -6,3 +6,4 @@ __pycache__/
 reports/runs/
 support-desk-demo-prompt.md
 HANDOFF.md
+reports/acceptance/*.jsonl

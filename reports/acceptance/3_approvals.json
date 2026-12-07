@@ -1,0 +1,59 @@
+{
+  "check": "3_approvals",
+  "title": "Approvals (approve + reject paths)",
+  "command": "uv run python -m scripts.acceptance.a3_approvals",
+  "verdict": "PASS",
+  "sub": [
+    {
+      "name": "run stops with send_reply + issue_refund pending; nothing executed",
+      "verdict": "PASS",
+      "criterion": "T-0016 status=awaiting_approval; {'pending_tools': ['issue_refund', 'send_reply'], 'executed_rows': 0, 'outbox_rows': 0, 'risky_pre_allow': 0, 'queued_rows': [('issue_refund', 'approval #1 (#2 issue_refund when amount_gt 0 -> approve)'), ('send_reply', 'approval #2 (#1 send_reply -> approve)')]}; refunded_amount still 0.00",
+      "evidence": null
+    },
+    {
+      "name": "Approve issue_refund: executes against the store DB",
+      "verdict": "PASS",
+      "criterion": "HTTP 200; approval status=executed; LH-10280.refunded_amount 0.00 -> 46.00 (+46)",
+      "evidence": null
+    },
+    {
+      "name": "Approve send_reply: e-mail lands in the outbox",
+      "verdict": "PASS",
+      "criterion": "approval status=executed; outbox rows=1; ticket=resolved",
+      "evidence": null
+    },
+    {
+      "name": "Approve is logged (tool_calls by human + decisions)",
+      "verdict": "PASS",
+      "criterion": "tool_calls=[('issue_refund', 'executed', 'approval #1'), ('send_reply', 'executed', 'approval #2')]; decisions(kind=approval)=[{'tool': 'issue_refund', 'edited': False, 'outcome': 'executed', 'decision': 'approved', 'approval_id': 1}, {'tool': 'send_reply', 'edited': False, 'outcome': 'executed', 'decision': 'approved', 'approval_id': 2}]",
+      "evidence": null
+    },
+    {
+      "name": "an approval cannot be executed twice",
+      "verdict": "PASS",
+      "criterion": "second approve -> already executed",
+      "evidence": null
+    },
+    {
+      "name": "run stops with update_address + send_reply pending",
+      "verdict": "PASS",
+      "criterion": "T-0003 status=awaiting_approval; {'pending_tools': ['send_reply', 'update_address'], 'executed_rows': 0, 'outbox_rows': 0, 'risky_pre_allow': 0, 'queued_rows': [('update_address', 'approval #3 (#4 update_address -> approve)'), ('send_reply', 'approval #4 (#1 send_reply -> approve)')]}",
+      "evidence": null
+    },
+    {
+      "name": "Reject: nothing executes",
+      "verdict": "PASS",
+      "criterion": "approvals rejected=['update_address', 'send_reply']; order LH-10021 unchanged=True; outbox=0; executed rows=0",
+      "evidence": null
+    },
+    {
+      "name": "Reject is logged in decisions",
+      "verdict": "PASS",
+      "criterion": "decisions(kind=approval)=[{'note': 'acceptance: rejected', 'tool': 'update_address', 'decision': 'rejected', 'approval_id': 3}, {'note': 'acceptance: rejected', 'tool': 'send_reply', 'decision': 'rejected', 'approval_id': 4}]; ticket status=needs_human",
+      "evidence": null
+    }
+  ],
+  "notes": [
+    "Code: app/agents/guard.py:156  if decision.action == \"approve\":; app/approvals.py:40  result = store.execute_action(a[\"tool\"], args, a[\"ticket_id\"]); app/tools/store.py:225  if reason := check_policy(tool, args, ticket):"
+  ]
+}

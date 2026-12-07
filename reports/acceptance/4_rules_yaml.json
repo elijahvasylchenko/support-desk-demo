@@ -1,0 +1,43 @@
+{
+  "check": "4_rules_yaml",
+  "title": "Rules from approval_rules.yaml",
+  "command": "uv run python -m scripts.acceptance.a4_rules_yaml",
+  "verdict": "PARTIAL",
+  "sub": [
+    {
+      "name": "4a: `tag_ticket: approve` in YAML makes tag_ticket wait for approval",
+      "verdict": "FAIL",
+      "criterion": "rules file read by the new process: tag_ticket -> approve (#1 tag_ticket -> approve); but tag_ticket tool_calls=['allowed'], approvals for tag_ticket=0",
+      "evidence": {
+        "ticket": "T-0009",
+        "tag_ticket_pre": [
+          {
+            "t_enter": 1796638463.352,
+            "agent": "triage",
+            "tool": "tag_ticket",
+            "decision": "allow",
+            "stop": false,
+            "reason": ""
+          }
+        ],
+        "cause": "app/agents/guard.py:143  if short in store.HIGH_RISK_TOOLS:"
+      }
+    },
+    {
+      "name": "4b: `issue_refund: deny` in YAML -> refunds refused on the next run (control for the mechanism)",
+      "verdict": "PASS",
+      "criterion": "T-0018: issue_refund tool_calls=[('blocked', 'rule #1 issue_refund -> deny')]; approvals=['send_reply']",
+      "evidence": null
+    },
+    {
+      "name": "4c: file reverted (git diff clean) and behaviour is back (refund queued for approval)",
+      "verdict": "PASS",
+      "criterion": "git diff exit=0; T-0058: issue_refund approvals=[{'tool': 'issue_refund', 'status': 'pending', 'rule': '#2 issue_refund when amount_gt 0 -> approve'}]",
+      "evidence": null
+    }
+  ],
+  "notes": [
+    "Rules are re-read on mtime change: app/agents/rules.py:36  if mtime != self._mtime:",
+    "Unknown/low-risk tool names in the YAML are accepted silently (no validation of `tool`): app/agents/rules.py:38  for i, r in enumerate(data.get(\"rules\", [])):"
+  ]
+}
