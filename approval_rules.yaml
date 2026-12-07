@@ -1,6 +1,10 @@
-# Approval rules for risky tools. Edit this file to change behaviour; it is re-read on change, no restart needed.
+# Approval rules for the desk tools. Edit this file to change behaviour; it is re-read on change, no restart needed.
 #
 # Rules are checked top to bottom; the first rule whose tool matches and whose `when` conditions all hold wins.
+# Tools: risky   send_reply, issue_refund, cancel_order, update_address  (no matching rule -> `default`)
+#        low-risk tag_ticket, draft_reply                              (no matching rule -> auto; approve allowed)
+#        read     kb_search, get_order                                 (no matching rule -> auto; auto or deny only)
+# An unknown tool name or an invalid action makes the file fail to load, and then every tool call is refused.
 # action:
 #   auto     - execute immediately (still logged)
 #   approve  - queue for a human in the dashboard; the agent is told it was queued
@@ -11,7 +15,7 @@
 # Hard business rules (order belongs to the customer, refund <= paid amount, status checks)
 # are enforced in code before these rules and cannot be relaxed here.
 
-default: approve   # any risky tool not matched below
+default: approve   # any risky tool not matched below (low-risk tools default to auto)
 
 rules:
   - tool: send_reply

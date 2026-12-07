@@ -53,6 +53,8 @@ def approve(approval_id: int, actor: str = "admin", edited_args: dict[str, Any] 
     store.log_decision(a["ticket_id"], f"human:{actor}", "approval",
                        {"approval_id": approval_id, "tool": a["tool"], "decision": "approved",
                         "edited": edited, "outcome": status})
+    if a["tool"] == "tag_ticket" and status == "executed":  # same trace entry as an auto-run tag
+        store.log_decision(a["ticket_id"], f"human:{actor}", "triage", args)
     store.recompute_status(a["ticket_id"])
     return {"approval_id": approval_id, "status": status, "result": result, "edited": edited}
 

@@ -1,7 +1,7 @@
 """Deterministic acceptance checks (no LLM). The live counterparts are in scripts/acceptance/.
 
-Tests marked xfail(strict=True) document a defect found by the acceptance audit
-(reports/acceptance.md). They flip to XPASS -> failure once the defect is fixed, so the marker must go then.
+test_yaml_rule_for_low_risk_tool_is_applied was an xfail documenting the audit defect
+"YAML rules ignored for low-risk tools"; it passes since the fix.
 """
 
 from __future__ import annotations
@@ -38,8 +38,6 @@ def guard_for(monkeypatch):
 
 
 @db
-@pytest.mark.xfail(strict=True, reason="DEFECT: approval_rules.yaml is only consulted for the 4 HIGH_RISK_TOOLS "
-                                       "(guard.py `if short in store.HIGH_RISK_TOOLS`)")
 def test_yaml_rule_for_low_risk_tool_is_applied(tmp_path, monkeypatch, guard_for):
     from app.agents import guard as guard_mod
     from app.agents.rules import ApprovalRules
@@ -55,6 +53,55 @@ def test_yaml_rule_for_low_risk_tool_is_applied(tmp_path, monkeypatch, guard_for
     # ...so a triage tag must not run without a human
     assert _pre(g, "mcp__desk__tag_ticket", {"category": "shipping", "urgency": "low", "sentiment": "neutral"},
                 agent="triage") == "deny"
+
+
+@db
+def test_queued_tag_is_applied_on_approve_and_low_risk_deny_and_default(tmp_path, monkeypatch, guard_for):
+    from app import approvals
+    from app.agents import guard as guard_mod
+    from app.agents.rules import ApprovalRules
+    from app.db import fetch_all, fetch_one
+    p = tmp_path / "rules.yaml"
+    p.write_text("default: approve\nrules:\n  - {tool: tag_ticket, action: approve}\n"
+                 "  - {tool: draft_reply, action: deny}\n")
+    monkeypatch.setattr(guard_mod, "rules", ApprovalRules(p))
+    g, t = guard_for("T-0016")
+    tags = {"category": "damaged_item", "urgency": "normal", "sentiment": "negative"}
+    assert _pre(g, "mcp__desk__tag_ticket", tags, agent="triage") == "deny"
+    assert fetch_one("SELECT category FROM tickets WHERE id = %s", (t["id"],))["category"] is None
+    assert _pre(g, "mcp__desk__draft_reply", {"body": "hi"}, agent="responder") == "deny"   # rule: deny
+    assert _pre(g, "mcp__desk__kb_search", {"query": "x"}, agent="policy") == "allow"      # no rule -> auto
+    calls = {c["tool"]: (c["decision"], c["reason"]) for c in
+             fetch_all("SELECT tool, decision, reason FROM tool_calls WHERE ticket_id = %s", (t["id"],))}
+    assert calls["tag_ticket"][0] == "queued" and calls["draft_reply"][0] == "blocked"
+    pending = [a for a in approvals.list_pending() if a["ticket_id"] == t["id"]]
+    assert [a["tool"] for a in pending] == ["tag_ticket"]
+    out = approvals.approve(pending[0]["id"])
+    assert out["status"] == "executed"
+    row = fetch_one("SELECT category, urgency, sentiment FROM tickets WHERE id = %s", (t["id"],))
+    assert row == tags
+
+
+@pytest.mark.parametrize("yaml_text, msg", [
+    ("rules:\n  - {tool: tag_tiket, action: approve}\n", "unknown tool"),
+    ("rules:\n  - {tool: kb_search, action: approve}\n", "read-only"),
+])
+def test_rules_file_rejects_unknown_tool_and_queued_reads(tmp_path, yaml_text, msg):
+    from app.agents.rules import ApprovalRules
+    p = tmp_path / "rules.yaml"
+    p.write_text(yaml_text)
+    with pytest.raises(ValueError, match=msg):
+        ApprovalRules(p).decide("send_reply", {})
+
+
+def test_shipped_rules_file_keeps_behaviour():
+    from app.agents.rules import ApprovalRules
+    r = ApprovalRules()
+    assert {t: r.decide(t, {"amount": 10}).action for t in
+            ("send_reply", "issue_refund", "cancel_order", "update_address")} == dict.fromkeys(
+        ("send_reply", "issue_refund", "cancel_order", "update_address"), "approve")
+    assert {t: r.decide(t, {}).action for t in ("kb_search", "get_order", "tag_ticket", "draft_reply")} == dict.fromkeys(
+        ("kb_search", "get_order", "tag_ticket", "draft_reply"), "auto")
 
 
 @db

@@ -20,6 +20,8 @@ SENTIMENTS = ("positive", "neutral", "negative", "angry")
 
 LOW_RISK_TOOLS = ("kb_search", "get_order", "tag_ticket", "draft_reply")
 HIGH_RISK_TOOLS = ("send_reply", "issue_refund", "cancel_order", "update_address")
+READ_TOOLS = ("kb_search", "get_order")            # return data the agent needs now: can be auto or deny, never queued
+DEFERRABLE_TOOLS = HIGH_RISK_TOOLS + ("tag_ticket", "draft_reply")  # writes that can wait for a human approval
 
 DAMAGE_WINDOW_DAYS = 14
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
@@ -220,8 +222,16 @@ def check_policy(tool: str, args: dict[str, Any], ticket: dict[str, Any]) -> str
 # --------------------------------------------------------------------------- risky actions (run after approval or an 'auto' rule)
 
 def execute_action(tool: str, args: dict[str, Any], ticket_id: int) -> dict[str, Any]:
-    """Execute a risky action against the fake store. Re-checks policy first (state may have changed)."""
+    """Execute an approved action against the fake store. Re-checks policy first (state may have changed).
+
+    Low-risk writes (tag_ticket, draft_reply) land here only when approval_rules.yaml made them wait
+    for a human; they are validated by their own functions.
+    """
     ticket = get_ticket(ticket_id)
+    if tool == "tag_ticket":
+        return tag_ticket(ticket_id, args.get("category"), args.get("urgency"), args.get("sentiment"))
+    if tool == "draft_reply":
+        return draft_reply(ticket_id, str(args.get("body", "")))
     if reason := check_policy(tool, args, ticket):
         raise StoreError(reason)
 

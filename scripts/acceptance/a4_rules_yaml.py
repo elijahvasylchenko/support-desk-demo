@@ -55,7 +55,7 @@ def main() -> None:
         r.add("4a: `tag_ticket: approve` in YAML makes tag_ticket wait for approval",
               bool(tag_appr) and not any(c["decision"] == "allowed" for c in tag_calls),
               f"rules file read by the new process: tag_ticket -> {res['rules_file_says']['tag_ticket']['action']} "
-              f"({res['rules_file_says']['tag_ticket']['rule']}); but tag_ticket tool_calls="
+              f"({res['rules_file_says']['tag_ticket']['rule']}); tag_ticket tool_calls="
               f"{[c['decision'] for c in tag_calls]}, approvals for tag_ticket={len(tag_appr)}",
               {"ticket": t, "tag_ticket_pre": [c for c in res["pre_calls"] if c["tool"] == "tag_ticket"],
                "cause": E.code_line("app/agents/guard.py", "if short in store.HIGH_RISK_TOOLS:")})
@@ -82,8 +82,8 @@ def main() -> None:
           diff.returncode == 0 and bool(refund_appr) and refund_appr[0]["status"] == "pending",
           f"git diff exit={diff.returncode}; {t}: issue_refund approvals={refund_appr}")
     r.notes.append("Rules are re-read on mtime change: " + E.code_line("app/agents/rules.py", "if mtime != self._mtime"))
-    r.notes.append("Unknown/low-risk tool names in the YAML are accepted silently (no validation of `tool`): "
-                   + E.code_line("app/agents/rules.py", "for i, r in enumerate(data.get(\"rules\", [])):"))
+    r.notes.append("Rules apply to every desk tool: " + E.code_line("app/agents/guard.py", "if short in store.HIGH_RISK_TOOLS or short in store.LOW_RISK_TOOLS:"))
+    r.notes.append("Unknown tool names are rejected on load: " + E.code_line("app/agents/rules.py", "unknown tool"))
     r.save()
 
 

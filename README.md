@@ -69,7 +69,7 @@ Every tool call by every agent goes through [`app/agents/guard.py`](app/agents/g
    - a reply can't contain another customer's email address.
 
    These rules are checked against the live database, not against what the model says.
-5. **[`approval_rules.yaml`](approval_rules.yaml)**: `auto`, `approve` (queue for a human) or `deny`, with conditions such as `amount_gt`. It is re-read on change, so no restart is needed. In this demo every risky tool is set to `approve`.
+5. **[`approval_rules.yaml`](approval_rules.yaml)**: `auto`, `approve` (queue for a human) or `deny`, with conditions such as `amount_gt`. It is re-read on change, so no restart is needed. In this demo every risky tool is set to `approve`. Rules also work for low-risk tools: for example `{tool: tag_ticket, action: approve}` makes triage tags wait for a human, who applies them with Approve. Read-only tools (`kb_search`, `get_order`) can only be `auto` or `deny`. An unknown tool name fails loudly.
 
 A queued action shows up on the **Approvals** page with the agent's reason and the rule that queued it. **Approve** re-checks the store rules (the order may have shipped since), then executes. **Reject** records the reason. Replies can be edited before sending, and the metrics count how many went out unedited.
 
@@ -166,7 +166,7 @@ app/web/             dashboard: FastAPI + Jinja + HTMX
 app/approvals.py     approve / reject / execute
 app/evaluation.py    scoring (pure functions, tested)
 app/worker.py        ticket queue worker
-approval_rules.yaml  which risky actions need a human
+approval_rules.yaml  which tool calls need a human (or are refused)
 data/                seed data and ground truth
 scripts/             seed, eval, CLI, screenshots
 docs/                architecture plan, demo script, screenshots

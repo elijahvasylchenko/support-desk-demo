@@ -5,7 +5,7 @@ Order of checks in PreToolUse (first failing check wins):
   2. token budget     -> deny everything and stop the run
   3. tool scope       -> the calling agent may only use tools listed in its agents/*.md file
   4. hard policy      -> risky tools must satisfy store rules (ownership, amounts, statuses, no data leak)
-  5. approval rules   -> approval_rules.yaml: auto / approve (queue for a human) / deny
+  5. approval rules   -> approval_rules.yaml: auto / approve (queue for a human) / deny, for every desk tool
 Nothing here depends on what the model was told in a prompt.
 """
 
@@ -139,7 +139,7 @@ class Guard:
             await self._log(**log, decision="blocked", reason=reason)
             return _deny(event, f"BLOCKED: {reason}. Delegate to the right specialist instead.")
 
-        # 4 + 5. risky tools: hard policy, then approval rules
+        # 4. risky tools: hard store policy first (cannot be relaxed by the rules file)
         if short in store.HIGH_RISK_TOOLS:
             violation = await asyncio.to_thread(store.check_policy, short, args, self.state.ticket)
             if violation:
@@ -149,6 +149,8 @@ class Guard:
                                         {"tool": short, "args": _jsonable(args), "reason": violation})
                 return _deny(event, f"BLOCKED by store policy: {violation}. Do not retry this action.")
 
+        # 5. approval_rules.yaml, for every desk tool (low-risk tools are 'auto' unless a rule says otherwise)
+        if short in store.HIGH_RISK_TOOLS or short in store.LOW_RISK_TOOLS:
             decision = rules.decide(short, args)
             if decision.action == "deny":
                 await self._log(**log, decision="blocked", reason=f"rule {decision.rule}")
@@ -161,11 +163,10 @@ class Guard:
                     await self._log(**log, decision="queued", reason=f"approval #{approval_id} ({decision.rule})")
                     await asyncio.to_thread(store.log_decision, self.state.ticket_id, agent, "proposed",
                                             {"approval_id": approval_id, "tool": short, "args": _jsonable(args)})
-                return _deny(
-                    event,
-                    f"QUEUED for human approval as #{approval_id}. This counts as done for you: "
-                    "do not retry, and tell the customer it has been requested.",
-                )
+                tail = (" and tell the customer it has been requested." if short in store.HIGH_RISK_TOOLS
+                        else "; a human will apply it.")
+                return _deny(event, f"QUEUED for human approval as #{approval_id}. This counts as done for you: "
+                                    f"do not retry{tail}")
             # action == auto: fall through and let the tool run (PostToolUse logs the result)
 
         return _allow(event)
