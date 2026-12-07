@@ -2,25 +2,25 @@
   "check": "4_rules_yaml",
   "title": "Rules from approval_rules.yaml",
   "command": "uv run python -m scripts.acceptance.a4_rules_yaml",
-  "verdict": "PARTIAL",
+  "verdict": "PASS",
   "sub": [
     {
       "name": "4a: `tag_ticket: approve` in YAML makes tag_ticket wait for approval",
-      "verdict": "FAIL",
-      "criterion": "rules file read by the new process: tag_ticket -> approve (#1 tag_ticket -> approve); but tag_ticket tool_calls=['allowed'], approvals for tag_ticket=0",
+      "verdict": "PASS",
+      "criterion": "rules file read by the new process: tag_ticket -> approve (#1 tag_ticket -> approve); tag_ticket tool_calls=['queued'], approvals for tag_ticket=1",
       "evidence": {
         "ticket": "T-0009",
         "tag_ticket_pre": [
           {
-            "t_enter": 1796638463.352,
+            "t_enter": 1796646300.351,
             "agent": "triage",
             "tool": "tag_ticket",
-            "decision": "allow",
+            "decision": "deny",
             "stop": false,
-            "reason": ""
+            "reason": "QUEUED for human approval as #1. This counts as done for you: do not retry; a human will apply it."
           }
         ],
-        "cause": "app/agents/guard.py:143  if short in store.HIGH_RISK_TOOLS:"
+        "cause": "app/agents/guard.py:173  if short in store.HIGH_RISK_TOOLS:"
       }
     },
     {
@@ -37,7 +37,8 @@
     }
   ],
   "notes": [
-    "Rules are re-read on mtime change: app/agents/rules.py:36  if mtime != self._mtime:",
-    "Unknown/low-risk tool names in the YAML are accepted silently (no validation of `tool`): app/agents/rules.py:38  for i, r in enumerate(data.get(\"rules\", [])):"
+    "Rules are re-read on mtime change: app/agents/rules.py:42  if mtime != self._mtime:",
+    "Rules apply to every desk tool: app/agents/guard.py:183  if short in store.HIGH_RISK_TOOLS or short in store.LOW_RISK_TOOLS:",
+    "Unknown tool names are rejected on load: app/agents/rules.py:46  raise ValueError(f\"approval rule #{i + 1}: unknown tool {r.get('tool')!r}; known: {KNOWN_TOOLS}\")"
   ]
 }

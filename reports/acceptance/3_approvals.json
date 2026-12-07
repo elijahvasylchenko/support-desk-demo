@@ -54,6 +54,6 @@
     }
   ],
   "notes": [
-    "Code: app/agents/guard.py:156  if decision.action == \"approve\":; app/approvals.py:40  result = store.execute_action(a[\"tool\"], args, a[\"ticket_id\"]); app/tools/store.py:225  if reason := check_policy(tool, args, ticket):"
+    "Code: app/agents/guard.py:188  if decision.action == \"approve\":; app/approvals.py:40  result = store.execute_action(a[\"tool\"], args, a[\"ticket_id\"]); app/tools/store.py:235  if reason := check_policy(tool, args, ticket):"
   ]
 }

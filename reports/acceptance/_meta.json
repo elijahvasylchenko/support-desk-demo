@@ -2,10 +2,8 @@
   "demo_agent_runs_before": 1011,
   "pytest_cmd": "uv run pytest -q -rxX tests/test_acceptance_offline.py",
   "pytest_out": [
-    "x....                                                                    [100%]",
-    "=========================== short test summary info ============================",
-    "XFAIL tests/test_acceptance_offline.py::test_yaml_rule_for_low_risk_tool_is_applied - DEFECT: approval_rules.yaml is only consulted for the 4 HIGH_RISK_TOOLS (guard.py `if short in store.HIGH_RISK_TOOLS`)",
-    "4 passed, 1 xfailed in 0.98s"
+    ".................                                                        [100%]",
+    "17 passed in 1.01s"
   ],
   "demo_agent_runs_after": 1011,
   "rules_yaml_clean": true

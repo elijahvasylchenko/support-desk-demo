@@ -7,7 +7,7 @@
     {
       "name": "ticket cost in DB == SDK ResultMessage.total_cost_usd",
       "verdict": "PASS",
-      "criterion": "SDK total_cost_usd=0.056674; sum(agent_runs.cost_usd)=0.056675; decisions.outcome.cost_usd=0.056674; RunOutcome.cost_usd=0.056674",
+      "criterion": "SDK total_cost_usd=0.059994; sum(agent_runs.cost_usd)=0.059995; decisions.outcome.cost_usd=0.059994; RunOutcome.cost_usd=0.059994",
       "evidence": null
     },
     {
@@ -23,18 +23,18 @@
           ],
           "db_tokens": {
             "input_tokens": 1320,
-            "output_tokens": 1215,
-            "cache_read_tokens": 13443,
-            "cache_creation_tokens": 2252
+            "output_tokens": 1659,
+            "cache_read_tokens": 11076,
+            "cache_creation_tokens": 5319
           },
           "sdk_tokens": {
             "input_tokens": 1319,
-            "output_tokens": 1215,
-            "cache_read_tokens": 13443,
-            "cache_creation_tokens": 2252
+            "output_tokens": 1659,
+            "cache_read_tokens": 11076,
+            "cache_creation_tokens": 5319
           },
-          "db_cost": 0.001156,
-          "sdk_costUSD": 0.001155
+          "db_cost": 0.001737,
+          "sdk_costUSD": 0.001737
         },
         "claude-sonnet-5-5": {
           "agents": [
@@ -43,30 +43,30 @@
           ],
           "db_tokens": {
             "input_tokens": 22,
-            "output_tokens": 2148,
-            "cache_read_tokens": 79191,
-            "cache_creation_tokens": 7116
+            "output_tokens": 2310,
+            "cache_read_tokens": 80033,
+            "cache_creation_tokens": 7406
           },
           "sdk_tokens": {
             "input_tokens": 22,
-            "output_tokens": 2148,
-            "cache_read_tokens": 79191,
-            "cache_creation_tokens": 7116
+            "output_tokens": 2310,
+            "cache_read_tokens": 80033,
+            "cache_creation_tokens": 7406
           },
-          "db_cost": 0.055519,
-          "sdk_costUSD": 0.055519
+          "db_cost": 0.058258,
+          "sdk_costUSD": 0.058257
         }
       }
     },
     {
       "name": "per-agent split",
       "verdict": "PARTIAL",
-      "criterion": "each agent's raw token counts come from SDK AssistantMessage.usage (22 messages); agents that share a model ({'claude-haiku-5-5': ['orders', 'policy', 'triage'], 'claude-sonnet-5-5': ['responder', 'supervisor']}) get the model's exact SDK cost split by price-weighted tokens (relative weights, not prices) - per-model and per-ticket totals are exact, the split between agents of one model is derived",
+      "criterion": "each agent's raw token counts come from SDK AssistantMessage.usage (24 messages); agents that share a model ({'claude-haiku-5-5': ['orders', 'policy', 'triage'], 'claude-sonnet-5-5': ['responder', 'supervisor']}) get the model's exact SDK cost split by price-weighted tokens (relative weights, not prices) - per-model and per-ticket totals are exact, the split between agents of one model is derived",
       "evidence": {
         "code": [
           "app/agents/costs.py:19  W_INPUT, W_OUTPUT, W_CACHE_WRITE, W_CACHE_READ = 1.0, 5.0, 1.25, 0.1",
           "app/agents/costs.py:87  costs[k] += float(mu.get(\"costUSD\") or 0) * out[k][0].weight / weight",
-          "app/agents/runner.py:179  total_cost = float(result.total_cost_usd or 0) if result else 0.0"
+          "app/agents/runner.py:192  total_cost = float(result.total_cost_usd or 0) if result else 0.0"
         ]
       }
     },

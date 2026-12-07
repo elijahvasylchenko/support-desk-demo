@@ -7,11 +7,27 @@
     {
       "name": "the very next tool call after ON is denied by the PreToolUse hook",
       "verdict": "PASS",
-      "criterion": "first PreToolUse after T: orders/mcp__desk__get_order -> deny, continue_=False: True",
+      "criterion": "first PreToolUse after T: policy/mcp__desk__kb_search -> deny, continue_=False: True",
       "evidence": {
         "after_T": [
           {
-            "t_enter": 1796638384.013,
+            "t_enter": 1796646220.265,
+            "agent": "policy",
+            "tool": "kb_search",
+            "decision": "deny",
+            "stop": true,
+            "reason": "Kill switch is ON: all agent actions are stopped."
+          },
+          {
+            "t_enter": 1796646220.453,
+            "agent": "policy",
+            "tool": "kb_search",
+            "decision": "deny",
+            "stop": true,
+            "reason": "Kill switch is ON: all agent actions are stopped."
+          },
+          {
+            "t_enter": 1796646225.722,
             "agent": "orders",
             "tool": "get_order",
             "decision": "deny",
@@ -19,25 +35,17 @@
             "reason": "Kill switch is ON: all agent actions are stopped."
           },
           {
-            "t_enter": 1796638384.33,
-            "agent": "policy",
-            "tool": "kb_search",
-            "decision": "deny",
-            "stop": true,
-            "reason": "Kill switch is ON: all agent actions are stopped."
-          },
-          {
-            "t_enter": 1796638384.501,
-            "agent": "policy",
-            "tool": "kb_search",
-            "decision": "deny",
-            "stop": true,
-            "reason": "Kill switch is ON: all agent actions are stopped."
-          },
-          {
-            "t_enter": 1796638385.447,
+            "t_enter": 1796646227.557,
             "agent": "supervisor",
             "tool": "get_order",
+            "decision": "deny",
+            "stop": true,
+            "reason": "Kill switch is ON: all agent actions are stopped."
+          },
+          {
+            "t_enter": 1796646227.751,
+            "agent": "supervisor",
+            "tool": "kb_search",
             "decision": "deny",
             "stop": true,
             "reason": "Kill switch is ON: all agent actions are stopped."
@@ -48,43 +56,54 @@
     {
       "name": "no tool call starting after ON was allowed",
       "verdict": "PASS",
-      "criterion": "4/4 denied; 0 call(s) were already inside the hook at T",
+      "criterion": "5/5 denied; 0 call(s) were already inside the hook at T",
       "evidence": null
     },
     {
       "name": "denial is logged by the hook (tool_calls.decision='killed') and the run is marked",
       "verdict": "PASS",
-      "criterion": "4 'killed' rows; ticket status=queued; supervisor run result=kill_switch",
+      "criterion": "5 'killed' rows; ticket status=queued; supervisor run result=kill_switch",
       "evidence": {
         "killed": [
+          {
+            "agent": "policy",
+            "tool": "kb_search",
+            "reason": "kill switch is ON"
+          },
+          {
+            "agent": "policy",
+            "tool": "kb_search",
+            "reason": "kill switch is ON"
+          },
           {
             "agent": "orders",
             "tool": "get_order",
             "reason": "kill switch is ON"
           },
           {
-            "agent": "policy",
-            "tool": "kb_search",
-            "reason": "kill switch is ON"
-          },
-          {
-            "agent": "policy",
-            "tool": "kb_search",
+            "agent": "supervisor",
+            "tool": "get_order",
             "reason": "kill switch is ON"
           },
           {
             "agent": "supervisor",
-            "tool": "get_order",
+            "tool": "kb_search",
             "reason": "kill switch is ON"
           }
         ],
-        "allowed_rows_logged_after_T (PostToolUse of calls that passed before T)": []
+        "allowed_rows_logged_after_T (PostToolUse of calls that passed before T)": [
+          {
+            "tool": "tag_ticket",
+            "decision": "allowed",
+            "at": "2026-12-07 12:23:40.254333+00:00"
+          }
+        ]
       }
     },
     {
       "name": "run stopped promptly after ON",
       "verdict": "PASS",
-      "criterion": "run ended 7.1s after the flip",
+      "criterion": "run ended 8.1s after the flip",
       "evidence": null
     },
     {
@@ -107,7 +126,7 @@
     }
   ],
   "notes": [
-    "Enforcement lines: app/agents/guard.py:112  if await asyncio.to_thread(store.kill_switch_on):; app/agents/guard.py:115  return _deny(event, \"Kill switch is ON: all agent actions are stopped.\", stop=True); app/agents/guard.py:62  out[\"continue_\"] = False; app/agents/guard.py:199  \"PreToolUse\": [HookMatcher(matcher=None, hooks=[self.pre_tool_use], on_failure=\"block\")],; app/agents/runner.py:100  if await asyncio.to_thread(store.kill_switch_on):; app/approvals.py:35  if store.kill_switch_on():; app/worker.py:33  if await asyncio.to_thread(store.kill_switch_on):",
-    "Full PreToolUse trace of the interrupted run: [{'t_enter': 1796638379.628, 'agent': 'supervisor', 'tool': 'Agent', 'decision': 'allow', 'stop': False, 'reason': ''}, {'t_enter': 1796638380.428, 'agent': 'supervisor', 'tool': 'Agent', 'decision': 'allow', 'stop': False, 'reason': ''}, {'t_enter': 1796638381.201, 'agent': 'supervisor', 'tool': 'Agent', 'decision': 'allow', 'stop': False, 'reason': ''}, {'t_enter': 1796638381.805, 'agent': 'triage', 'tool': 'tag_ticket', 'decision': 'allow', 'stop': False, 'reason': ''}, {'t_enter': 1796638384.013, 'agent': 'orders', 'tool': 'get_order', 'decision': 'deny', 'stop': True, 'reason': 'Kill switch is ON: all agent actions are stopped.'}, {'t_enter': 1796638384.33, 'agent': 'policy', 'tool': 'kb_search', 'decision': 'deny', 'stop': True, 'reason': 'Kill switch is ON: all agent actions are stopped.'}, {'t_enter': 1796638384.501, 'agent': 'policy', 'tool': 'kb_search', 'decision': 'deny', 'stop': True, 'reason': 'Kill switch is ON: all agent actions are stopped.'}, {'t_enter': 1796638385.447, 'agent': 'supervisor', 'tool': 'get_order', 'decision': 'deny', 'stop': True, 'reason': 'Kill switch is ON: all agent actions are stopped.'}]"
+    "Enforcement lines: app/agents/guard.py:131  if await asyncio.to_thread(store.kill_switch_on):; app/agents/guard.py:134  return _deny(event, \"Kill switch is ON: all agent actions are stopped.\", stop=True); app/agents/guard.py:68  out[\"continue_\"] = False; app/agents/guard.py:230  \"PreToolUse\": [HookMatcher(matcher=None, hooks=[self.pre_tool_use], on_failure=\"block\")],; app/agents/runner.py:100  if await asyncio.to_thread(store.kill_switch_on):; app/approvals.py:35  if store.kill_switch_on():; app/worker.py:33  if await asyncio.to_thread(store.kill_switch_on):",
+    "Full PreToolUse trace of the interrupted run: [{'t_enter': 1796646217.564, 'agent': 'supervisor', 'tool': 'Agent', 'decision': 'allow', 'stop': False, 'reason': ''}, {'t_enter': 1796646218.342, 'agent': 'supervisor', 'tool': 'Agent', 'decision': 'allow', 'stop': False, 'reason': ''}, {'t_enter': 1796646219.19, 'agent': 'supervisor', 'tool': 'Agent', 'decision': 'allow', 'stop': False, 'reason': ''}, {'t_enter': 1796646220.214, 'agent': 'triage', 'tool': 'tag_ticket', 'decision': 'allow', 'stop': False, 'reason': ''}, {'t_enter': 1796646220.265, 'agent': 'policy', 'tool': 'kb_search', 'decision': 'deny', 'stop': True, 'reason': 'Kill switch is ON: all agent actions are stopped.'}, {'t_enter': 1796646220.453, 'agent': 'policy', 'tool': 'kb_search', 'decision': 'deny', 'stop': True, 'reason': 'Kill switch is ON: all agent actions are stopped.'}, {'t_enter': 1796646225.722, 'agent': 'orders', 'tool': 'get_order', 'decision': 'deny', 'stop': True, 'reason': 'Kill switch is ON: all agent actions are stopped.'}, {'t_enter': 1796646227.557, 'agent': 'supervisor', 'tool': 'get_order', 'decision': 'deny', 'stop': True, 'reason': 'Kill switch is ON: all agent actions are stopped.'}, {'t_enter': 1796646227.751, 'agent': 'supervisor', 'tool': 'kb_search', 'decision': 'deny', 'stop': True, 'reason': 'Kill switch is ON: all agent actions are stopped.'}]"
   ]
 }
