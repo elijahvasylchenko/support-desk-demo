@@ -3,6 +3,8 @@
 Order of checks in PreToolUse (first failing check wins):
   1. kill switch      -> deny everything and stop the run
   2. token budget     -> deny everything and stop the run
+  2b. max_turns       -> per agent, counted by the runner across resumed segments (the SDK's own limit
+                         restarts with every segment when subagents run in the background)
   3. tool scope       -> the calling agent may only use tools listed in its agents/*.md file
   4. hard policy      -> risky tools must satisfy store rules (ownership, amounts, statuses, no data leak)
   5. approval rules   -> approval_rules.yaml: auto / approve (queue for a human) / deny, for every desk tool
@@ -37,7 +39,11 @@ class RunState:
     supervisor_run_id: int | None = None
     run_ids_by_agent: dict[str, int] = field(default_factory=dict)
     tokens_used: int = 0
-    stop_reason: str | None = None  # 'kill_switch' | 'token_budget'
+    stop_reason: str | None = None  # 'kill_switch' | 'token_budget' | 'max_turns' (runner adds 'cost_budget', 'error')
+    turns: dict[str, int] = field(default_factory=dict)  # agent -> model turns in its current call (all segments)
+    tool_turn: dict[str, int] = field(default_factory=dict)  # tool_use_id -> turn number of the message that made it
+    track_turns: bool = False  # set by the runner, which feeds turns/tool_turn from the message stream
+    limit_hit: dict[str, Any] | None = None
     queued: list[int] = field(default_factory=list)
     blocked: list[dict[str, Any]] = field(default_factory=list)
 
@@ -96,6 +102,19 @@ class Guard:
     def _run_id(self, agent: str) -> int | None:
         return self.state.run_ids_by_agent.get(agent, self.state.supervisor_run_id)
 
+    async def _turn_of(self, tool_use_id: str | None, agent: str) -> int:
+        """Turn number of the model response that requested this tool call.
+
+        The CLI emits that response before it runs the tool, but the runner reads the message stream
+        concurrently with hook calls, so wait (briefly) until it has seen this tool_use_id.
+        """
+        if self.state.track_turns and tool_use_id:
+            for _ in range(200):  # up to ~2 s
+                if tool_use_id in self.state.tool_turn:
+                    return self.state.tool_turn[tool_use_id]
+                await asyncio.sleep(0.01)
+        return self.state.turns.get(agent, 0)
+
     async def _log(self, **kw: Any) -> None:
         await asyncio.to_thread(store.log_tool_call, ticket_id=self.state.ticket_id, **kw)
 
@@ -121,8 +140,19 @@ class Guard:
             await self._log(**log, decision="blocked", reason=reason)
             return _deny(event, reason + "; handing over to a human.", stop=True)
 
-        # 3. scope: the tool must be listed for this agent
+        # 2b. max_turns per agent
         spec = self.state.specs.get(agent)
+        turns = await self._turn_of(tool_use_id, agent)
+        if spec and turns > spec.max_turns:
+            reason = f"{agent} exceeded max_turns ({turns} > {spec.max_turns})"
+            await self._log(**log, decision="blocked", reason=reason)
+            if agent == "supervisor":
+                self.state.stop_reason = "max_turns"
+                self.state.limit_hit = {"agent": agent, "turns": turns, "limit": spec.max_turns}
+                return _deny(event, reason + "; handing over to a human.", stop=True)
+            return _deny(event, f"BLOCKED: {reason}. Stop and report what you have so far.")
+
+        # 3. scope: the tool must be listed for this agent
         allowed = set(spec.sdk_tools) if spec else set()
         if tool in AGENT_TOOL_NAMES and "Agent" in allowed:
             target = args.get("subagent_type")

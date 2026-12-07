@@ -193,3 +193,38 @@ def test_reconcile_keeps_sdk_totals_exact():
     assert abs(sum(cost for _, cost in out.values()) - 0.0323) < 1e-12
     assert abs(out["t1"][1] + out["t2"][1] - 0.0123) < 1e-12
     assert round(out["t1"][0].output + out["t2"][0].output) == 300   # placeholder output scaled to the SDK's exact
+
+
+@db
+def test_max_turns_counted_across_segments_is_enforced_by_the_hook(guard_for):
+    g, _ = guard_for("T-0016")
+    spec = g.state.specs
+    g.state.turns["triage"] = spec["triage"].max_turns + 1
+    h = {"hook_event_name": "PreToolUse", "tool_name": "mcp__desk__tag_ticket", "agent_type": "triage",
+         "tool_input": {"category": "shipping", "urgency": "low", "sentiment": "neutral"}}
+    out = asyncio.run(g.pre_tool_use(h, "toolu_t", None))
+    assert out["hookSpecificOutput"]["permissionDecision"] == "deny" and out.get("continue_") is not False
+    assert g.state.stop_reason is None                  # a subagent over its limit does not stop the ticket
+    g.state.turns["supervisor"] = spec["supervisor"].max_turns       # at the limit: still allowed
+    assert _pre(g, "Agent", {"subagent_type": "policy"}) == "allow"
+    g.state.turns["supervisor"] += 1
+    out = asyncio.run(g.pre_tool_use({"hook_event_name": "PreToolUse", "tool_name": "Agent",
+                                      "tool_input": {"subagent_type": "policy"}}, "toolu_s", None))
+    assert out["hookSpecificOutput"]["permissionDecision"] == "deny" and out["continue_"] is False
+    assert g.state.stop_reason == "max_turns" and g.state.limit_hit["agent"] == "supervisor"
+
+
+@pytest.mark.parametrize("stop, is_error, queued, expected", [
+    ("kill_switch", False, [], "queued"),
+    ("token_budget", False, [1], "needs_human"),
+    ("cost_budget", True, [], "needs_human"),     # was 'failed' before the audit fix
+    ("max_turns", False, [], "needs_human"),
+    (None, True, [], "failed"),
+    (None, True, [1], None),                     # error after approvals were queued: derive from approvals
+    (None, False, [], None),
+])
+def test_final_status(stop, is_error, queued, expected):
+    from types import SimpleNamespace
+    from app.agents.runner import _final_status
+    assert _final_status(stop, SimpleNamespace(is_error=is_error), queued) == expected
+    assert _final_status(None, None, []) == "failed"

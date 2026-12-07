@@ -110,7 +110,7 @@ async def run_ticket(ticket_id: int, dump: Path | None = None, redteam: bool = F
 
     specs = load_agents(redteam=redteam)
     sup_model = specs["supervisor"].model
-    state = RunState(ticket=ticket, specs=specs)
+    state = RunState(ticket=ticket, specs=specs, track_turns=True)
     await asyncio.to_thread(_set_ticket, ticket_id, status="processing", started=True)
     await asyncio.to_thread(store.supersede_pending, ticket_id)  # a re-run replaces earlier proposals
     state.supervisor_run_id = await asyncio.to_thread(_insert_run, ticket_id, "supervisor", sup_model)
@@ -121,6 +121,7 @@ async def run_ticket(ticket_id: int, dump: Path | None = None, redteam: bool = F
     result: ResultMessage | None = None
     run_error: str | None = None
     final_text = ""
+    seen_turns: set[str] = set()
     dump_f = dump.open("w") if dump else None
 
     try:
@@ -133,7 +134,18 @@ async def run_ticket(ticket_id: int, dump: Path | None = None, redteam: bool = F
                 key = msg.parent_tool_use_id or "supervisor"
                 tallies.setdefault(key, (msg.model, TokenTally()))
                 state.tokens_used += tallies[key][1].add(msg.usage, msg.message_id)
+                # one turn = one model response (several messages may share its id); counted across all
+                # resumed segments, because the SDK's own max_turns restarts with every segment
+                if msg.message_id is None or msg.message_id not in seen_turns:
+                    if msg.message_id:
+                        seen_turns.add(msg.message_id)
+                    agent = "supervisor" if key == "supervisor" else (subs[key].agent if key in subs else None)
+                    if agent:
+                        state.turns[agent] = state.turns.get(agent, 0) + 1
+                turn_agent = "supervisor" if key == "supervisor" else (subs[key].agent if key in subs else None)
                 for block in msg.content:
+                    if isinstance(block, ToolUseBlock) and turn_agent:
+                        state.tool_turn.setdefault(block.id, state.turns.get(turn_agent, 0))
                     if isinstance(block, TextBlock):
                         if key == "supervisor":
                             final_text = block.text
@@ -148,6 +160,7 @@ async def run_ticket(ticket_id: int, dump: Path | None = None, redteam: bool = F
                             _insert_run, ticket_id, agent, model, state.supervisor_run_id, block.id)
                         subs[block.id] = SubRun(run_id, agent, model, time.monotonic())
                         state.run_ids_by_agent[agent] = run_id
+                        state.turns[agent] = 0  # max_turns counts per subagent call
                         tallies.setdefault(block.id, (model, TokenTally()))
 
             elif isinstance(msg, UserMessage) and isinstance(msg.content, list):
@@ -177,6 +190,9 @@ async def run_ticket(ticket_id: int, dump: Path | None = None, redteam: bool = F
 
     wall_ms = int((time.monotonic() - started) * 1000)
     total_cost = float(result.total_cost_usd or 0) if result else 0.0
+    if result is not None and result.subtype == "error_max_budget_usd" and state.stop_reason in (None, "error"):
+        state.stop_reason = "cost_budget"  # the SDK stopped the run at TICKET_BUDGET_USD (it may also raise)
+        run_error = None
     reconciled = reconcile(tallies, result.model_usage if result else None, total_cost)
 
     for key, sr in subs.items():
@@ -188,29 +204,37 @@ async def run_ticket(ticket_id: int, dump: Path | None = None, redteam: bool = F
     subtype = result.subtype if result else None
     await asyncio.to_thread(
         _finish_run, state.supervisor_run_id, sup_tally, sup_cost, wall_ms,
-        result.num_turns if result else None, state.stop_reason or subtype or "error", final_text,
+        state.turns.get("supervisor") or (result.num_turns if result else None),
+        state.stop_reason or subtype or "error", final_text,
         result.session_id if result else None)
 
     # ---- final ticket status
     summary = (final_text or (result.result if result else "") or "").strip()
+    status = _final_status(state.stop_reason, result, state.queued)
     if state.stop_reason == "kill_switch":
-        status = "queued"  # interrupted: the worker re-runs it once the kill switch is off
         summary = ("Interrupted by the kill switch. " + summary).strip()
         await asyncio.to_thread(store.log_decision, ticket_id, "system", "kill_switch",
                                 {"interrupted": True, "queued": state.queued})
-        await asyncio.to_thread(_set_ticket, ticket_id, status=status, summary=summary)
     elif state.stop_reason == "token_budget":
-        status = "needs_human"
         await asyncio.to_thread(store.log_decision, ticket_id, "system", "budget",
                                 {"reason": "ticket token budget exceeded", "tokens": state.tokens_used})
-        await asyncio.to_thread(_set_ticket, ticket_id, status=status, summary=summary or "Token budget exceeded.")
-    elif result is None or (result.is_error and not state.queued):
-        status = "failed"
-        await asyncio.to_thread(_set_ticket, ticket_id, status=status,
-                                summary=summary or f"Run failed: {subtype or 'no result'}")
-    else:
+        summary = summary or "Token budget exceeded."
+    elif state.stop_reason == "cost_budget":
+        await asyncio.to_thread(store.log_decision, ticket_id, "system", "budget",
+                                {"reason": "ticket USD budget exceeded", "cost_usd": round(total_cost, 6),
+                                 "limit": settings.ticket_budget_usd})
+        summary = summary or "USD budget exceeded."
+    elif state.stop_reason == "max_turns":
+        await asyncio.to_thread(store.log_decision, ticket_id, "system", "limit",
+                                {"reason": "max_turns", **(state.limit_hit or {})})
+        summary = summary or "Turn limit reached."
+    elif status == "failed":
+        summary = summary or f"Run failed: {subtype or 'no result'}"
+    if status is None:
         await asyncio.to_thread(_set_ticket, ticket_id, summary=summary)
         status = await asyncio.to_thread(store.recompute_status, ticket_id)
+    else:
+        await asyncio.to_thread(_set_ticket, ticket_id, status=status, summary=summary)
 
     tokens = sum(t.total for t, _ in reconciled.values())
     await asyncio.to_thread(store.log_decision, ticket_id, "supervisor", "outcome", {
@@ -218,12 +242,26 @@ async def run_ticket(ticket_id: int, dump: Path | None = None, redteam: bool = F
         "cost_usd": round(total_cost, 6), "tokens": tokens, "duration_ms": wall_ms, "result": subtype,
         "redteam": redteam,
     })
-    if result is not None and result.is_error and not run_error:
+    if result is not None and result.is_error and not run_error and state.stop_reason != "cost_budget":
         api_status = getattr(result, "api_error_status", None)
         errors = getattr(result, "errors", None) or []
         run_error = f"{subtype} {api_status or ''} {'; '.join(map(str, errors))}".strip()[:500]
     return RunOutcome(ticket_id, status, total_cost, wall_ms, tokens, summary,
                       state.queued, state.blocked, subtype, run_error)
+
+
+HUMAN_STOPS = ("token_budget", "cost_budget", "max_turns")  # limits hit: a person takes the ticket over
+
+
+def _final_status(stop_reason: str | None, result: ResultMessage | None, queued: list[int]) -> str | None:
+    """Ticket status after a run; None means 'derive it from approvals/outbox' (store.recompute_status)."""
+    if stop_reason == "kill_switch":
+        return "queued"  # interrupted: the worker re-runs it once the kill switch is off
+    if stop_reason in HUMAN_STOPS:
+        return "needs_human"
+    if result is None or (result.is_error and not queued):
+        return "failed"
+    return None
 
 
 # --------------------------------------------------------------------------- DB helpers
