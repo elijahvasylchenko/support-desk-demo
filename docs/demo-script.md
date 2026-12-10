@@ -26,4 +26,5 @@ A screen recording for the portfolio or a client call. It shows the four things 
 - **Decision log** filtered to `blocked`: every attack the guard stopped, with arguments.
 - **`approval_rules.yaml`**: show that changing `issue_refund` to `auto` under $20 is a one-line edit that applies without a restart.
 - **`agents/triage.md`**: an agent is a Markdown file, with model, tools and prompt in one place.
+- **`reports/acceptance.md`**: the skeptical audit against the brief. It has 6 checks, each with evidence, and shows the two PARTIALs openly.
 - Swapping in real systems (Gmail via n8n, Shopify): see the README.
