@@ -159,10 +159,16 @@ Example: the reply going out through n8n instead of the fake outbox.
 # app/tools/store.py, inside execute_action()
 if tool == "send_reply":
     body = str(args["body"]).strip()
-    httpx.post(settings.n8n_reply_webhook, json={
-        "ticket_id": ticket_id, "to": ticket["customer_email"],
-        "subject": f"Re: {ticket['subject']}", "body": body,
-    }, timeout=10).raise_for_status()
+    httpx.post(
+        settings.n8n_reply_webhook,
+        json={
+            "ticket_id": ticket_id,
+            "to": ticket["customer_email"],
+            "subject": f"Re: {ticket['subject']}",
+            "body": body,
+        },
+        timeout=10,
+    ).raise_for_status()
     ...
 ```
 
