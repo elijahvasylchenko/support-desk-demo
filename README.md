@@ -179,6 +179,19 @@ The ticket inbox can be fed the same way: an n8n Gmail trigger inserts rows into
 | ![Injection blocked](docs/screenshots/04-injection-blocked.png) | ![Kill switch](docs/screenshots/08-kill-switch-on.png) |
 | **Injection blocked by the guard** (red-team pass) | **Kill switch on** |
 
+### Portfolio frames (1600×1200)
+
+Taken with Playwright from the demo database after the eval run. Seeded, fictional data only. The numbers behind them are in [`docs/portfolio-pack.md`](docs/portfolio-pack.md).
+
+| | |
+|---|---|
+| ![Inbox](docs/screenshots/portfolio/01-inbox.png) | ![Ticket trace](docs/screenshots/portfolio/02-ticket-trace.png) |
+| **Inbox**: 200 tickets awaiting approval | **Ticket trace**: T-0018, a $489 refund and a reply waiting for a human |
+| ![Approvals queue](docs/screenshots/portfolio/03-approvals-queue.png) | ![Decision log](docs/screenshots/portfolio/04-decision-log.png) |
+| **Approvals queue**: the agent's reason and the YAML rule on each card | **Decision log**, filtered to `blocked`: the 8 injection actions the guard stopped in the red-team pass |
+| ![Metrics](docs/screenshots/portfolio/05-metrics.png) | |
+| **Metrics**: live from the demo DB | |
+
 More frames and how to retake them: [`docs/screenshots/CHECKLIST.md`](docs/screenshots/CHECKLIST.md). For a 90-second walkthrough, see [`docs/demo-script.md`](docs/demo-script.md).
 
 ## Project layout
