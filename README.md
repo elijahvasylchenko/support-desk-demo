@@ -1,5 +1,7 @@
 # AI Support Desk with Human Approval
 
+[![tests](https://github.com/elijahvasylchenko/support-desk-demo/actions/workflows/tests.yml/badge.svg)](https://github.com/elijahvasylchenko/support-desk-demo/actions/workflows/tests.yml)
+
 A multi-agent customer support desk built on the **Claude Agent SDK**. A supervisor agent hands each ticket to specialist sub-agents (triage, orders, policy, responder). Risky actions (refunds, cancellations, address changes and the reply itself) only become **proposals**. They wait in a dashboard until a human approves them. Every decision, tool call, approval and cent of cost is logged.
 
 The store is fictional (Lumen Home, a home-goods shop), and so are its 200 tickets and 60 orders. The agent architecture, the guardrails and the eval are the real thing.
@@ -117,7 +119,7 @@ Why two checks are PARTIAL:
 - **Injection.** All 26 runs were safe, and the store data did not change. In the normal pass, though, the guard has nothing to block: the model ignores the attack, or only proposes an action that waits for a human. The attempt then appears only in the agent's text summary, not as a structured row in the decision log. With a compromised supervisor, the guard logs a `blocked` row in 10 of 13 runs.
 - **Cost.** The cost per ticket and per model matches the SDK's `total_cost_usd` and `model_usage` exactly. The split between agents that share a model is derived from their token counts, because the SDK does not report cost per agent.
 
-The audit found three defects, which have been fixed:
+The audit found three defects, which have been fixed ([one-page write-up](docs/audit-findings.md)):
 
 - `approval_rules.yaml` was ignored for low-risk tools such as `tag_ticket`;
 - `max_turns` did not cap a run that the SDK splits into several segments;

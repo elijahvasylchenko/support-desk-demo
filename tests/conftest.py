@@ -1,7 +1,8 @@
 """Point tests at a separate `<db>_test` database, created and seeded fresh for every test session.
 
 DATABASE_URL is switched *before* anything from `app` is imported, so no module can ever see the
-demo database. If PostgreSQL is not reachable, DB-backed tests are skipped.
+demo database. If PostgreSQL is not reachable, DB-backed tests are skipped,
+unless REQUIRE_DB is set (CI): then the whole session fails.
 """
 
 from __future__ import annotations
@@ -41,6 +42,8 @@ def _prepare() -> None:
             if not c.execute("SELECT 1 FROM pg_database WHERE datname = %s", (TEST_DB,)).fetchone():
                 c.execute(f'CREATE DATABASE "{TEST_DB}"')
     except Exception:
+        if os.environ.get("REQUIRE_DB"):
+            raise
         return  # no database: DB tests will skip
     from app.config import settings
     assert settings.database_url.endswith(f"/{TEST_DB}"), settings.database_url
